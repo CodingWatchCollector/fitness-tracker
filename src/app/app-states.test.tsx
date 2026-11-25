@@ -28,6 +28,7 @@ function stubStore(overrides: {
       doneSet: rejectUnused,
       saveReps: rejectUnused,
       endBlock: rejectUnused,
+      setNote: rejectUnused,
       finish: rejectUnused,
     },
     equipment: {

@@ -80,6 +80,12 @@ export const strings = {
     timeBasedLater: 'Timed sets come in a later update.',
   },
   stepper: { decrease: '-', increase: '+' },
+  workoutNote: {
+    summary: 'Workout Note',
+    label: 'Workout Note',
+    save: 'Save note',
+    saved: 'Note saved.',
+  },
   workout: {
     overallTimer: 'Workout time',
     setTimer: 'Set in progress',

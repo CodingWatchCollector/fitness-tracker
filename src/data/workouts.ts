@@ -52,6 +52,7 @@ export interface ActiveWorkout {
 }
 
 export const RECENT_LIMIT = 5;
+export const WORKOUT_NOTE_MAX = 2000;
 
 export interface WorkoutsApi {
   current(): Promise<ActiveWorkout | null>;
@@ -62,6 +63,7 @@ export interface WorkoutsApi {
   doneSet(setId: string): Promise<ActiveWorkout>;
   saveReps(setId: string, reps: number): Promise<ActiveWorkout>;
   endBlock(blockId: string): Promise<ActiveWorkout>;
+  setNote(note: string): Promise<ActiveWorkout>;
   finish(): Promise<null>;
 }
 
@@ -319,6 +321,13 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
           blockId,
           hasSaved ? { endedAt: t, updatedAt: t } : { deletedAt: t, updatedAt: t },
         );
+      }),
+
+    setNote: (note) =>
+      mutate(async ({ workout, t }) => {
+        const trimmed = note.trim();
+        if (trimmed.length > WORKOUT_NOTE_MAX) throw new WorkoutStateError('invalid-value');
+        await db.workouts.update(workout.id, { note: trimmed, updatedAt: t });
       }),
 
     async finish() {

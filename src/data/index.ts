@@ -26,6 +26,7 @@ export {
 } from './equipment';
 export {
   RECENT_LIMIT,
+  WORKOUT_NOTE_MAX,
   WorkoutStateError,
   type ActiveBlock,
   type ActiveWorkout,

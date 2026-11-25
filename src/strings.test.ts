@@ -40,4 +40,13 @@ describe('strings', () => {
     expect(strings.equipment.delete('Red band')).toBe('Delete Red band');
     expect(strings.equipment.deleteDialog.title('Red band')).toBe('Delete Red band?');
   });
+
+  it('keeps the Workout Note strings', () => {
+    expect(strings.workoutNote).toEqual({
+      summary: 'Workout Note',
+      label: 'Workout Note',
+      save: 'Save note',
+      saved: 'Note saved.',
+    });
+  });
 });

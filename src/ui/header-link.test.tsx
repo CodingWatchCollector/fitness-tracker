@@ -46,6 +46,7 @@ function stubStore(
       doneSet: unused,
       saveReps: unused,
       endBlock: unused,
+      setNote: unused,
       finish: unused,
     },
     equipment: { list: () => Promise.resolve([]), add: unused, update: unused, remove: unused },

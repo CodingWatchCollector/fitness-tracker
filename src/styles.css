@@ -399,3 +399,22 @@ a {
   padding: 0 12px;
   font: inherit;
 }
+
+.workout-note {
+  margin-top: 16px;
+}
+
+.workout-note summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.workout-note textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  font: inherit;
+}

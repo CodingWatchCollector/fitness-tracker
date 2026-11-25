@@ -9,6 +9,8 @@ import {
   type Tag,
   type Workout,
   type WorkoutSet,
+  type WorkoutStateErrorCode,
+  WorkoutStateError,
 } from '../data';
 import { rawStore } from './raw-idb';
 import { settle } from './settle';
@@ -153,4 +155,10 @@ export async function tick(f: Fixture, ms: number): Promise<void> {
     f.clock.set(ms);
     f.clock.tick();
   });
+}
+
+export async function rejectsWith(promise: Promise<unknown>, code: WorkoutStateErrorCode) {
+  const error: unknown = await promise.catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(WorkoutStateError);
+  expect((error as WorkoutStateError).code).toBe(code);
 }

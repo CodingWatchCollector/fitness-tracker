@@ -7,6 +7,7 @@ import type { ActiveWorkout } from '../data';
 import { strings } from '../strings';
 import { Button } from '../ui/Button';
 import { restInputOf } from '../workout/restAlerts';
+import { WorkoutNote } from './workout/WorkoutNote';
 import { ExercisePicker } from './workout/ExercisePicker';
 import {
   OverallTimer,
@@ -146,6 +147,11 @@ export function WorkoutScreen() {
       </div>
       {failed && <p role="alert">{strings.workout.actionFailed}</p>}
       {stepPanel(active, pending, run)}
+      <WorkoutNote
+        note={active.workout.note}
+        busy={pending}
+        onSave={(text) => run((s) => s.workouts.setNote(text))}
+      />
       <dialog
         ref={dialogRef}
         aria-labelledby="finish-title"
