@@ -222,17 +222,18 @@ test('AC-8 beeps at 10 s before rest end, then long beep, vibration and flash at
 
   await start.click();
   const setTimer = page.getByRole('timer', { name: strings.workout.setTimer });
-  expect(await setTimer.evaluate((el) => getComputedStyle(el).fontSize)).toBe('56px');
+  await expect(setTimer).toHaveCSS('font-size', '56px');
   await expectMinHeight(button(page, strings.workout.done), 64);
 
   await button(page, strings.workout.done).click();
   await expectMinHeight(button(page, strings.workout.save), 64);
   await button(page, strings.workout.save).click();
+  await expect(button(page, strings.workout.endBlock.resting)).toBeVisible();
 
   const restTimer = page.getByRole('timer', { name: strings.workout.restTimer });
   await expect(restTimer).toBeVisible();
   await expect(page.getByText(strings.workout.restPhase.countdown, { exact: true })).toBeVisible();
-  expect(await restTimer.evaluate((el) => getComputedStyle(el).fontSize)).toBe('96px');
+  await expect(restTimer).toHaveCSS('font-size', '96px');
 
   const first = parseClock((await restTimer.textContent()) ?? '');
   await expect
@@ -300,7 +301,7 @@ test('AC-8 beeps at 10 s before rest end, then long beep, vibration and flash at
   });
   const overtime = page.getByRole('timer', { name: strings.workout.restTimer });
   await expect(overtime).toHaveText(/^\+\d+:\d{2}$/);
-  expect(await overtime.evaluate((el) => getComputedStyle(el).fontSize)).toBe('64px');
+  await expect(overtime).toHaveCSS('font-size', '64px');
   const ob = (await overtime.boundingBox())!;
   expect(ob.x).toBeGreaterThanOrEqual(0);
   expect(ob.x + ob.width).toBeLessThanOrEqual(412);
