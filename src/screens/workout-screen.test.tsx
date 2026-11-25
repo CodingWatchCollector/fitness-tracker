@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../data';
 import { strings } from '../strings';
 import { rawExercises } from '../test-utils/raw-idb';
-import { deferred, renderApp, withWorkouts } from '../test-utils/render-app';
+import { deferred, gatedCalls, renderApp, withWorkouts } from '../test-utils/render-app';
 import { testClock } from '../test-utils/test-clock';
 import {
   H3,
@@ -399,31 +399,25 @@ describe('the Set loop through the UI', () => {
     expect(await screen.findByRole('heading', { name: 'Push-up' })).toBeInTheDocument();
   });
 
-  it('keeps focus on planned-rest more while setPlannedRest is pending', async () => {
+  it('keeps focus on planned-rest more and shows the new value while setPlannedRest is pending', async () => {
     const user = userEvent.setup();
     const f = await setup();
     await f.at(T).start();
     const blockId = await openPushUp(f);
     await f.at(sec(11)).setPlannedRest(blockId, 60);
-    const gate = deferred<void>();
-    const store = withWorkouts(f.store, {
-      setPlannedRest: async (id, value) => {
-        await gate.promise;
-        return f.store.workouts.setPlannedRest(id, value);
-      },
-    });
-    renderApp(store, f.clock, '/workout');
+    const g = gatedCalls(f.store.workouts.setPlannedRest);
+    renderApp(withWorkouts(f.store, { setPlannedRest: g.fn }), f.clock, '/workout');
     await screen.findByText('1:00');
 
     button(W.restMore).focus();
     await user.keyboard('{Enter}');
     expect(button(W.restMore)).toHaveFocus();
-    expect(button(W.restMore)).toHaveAttribute('aria-disabled', 'true');
-    await act(async () => gate.resolve());
-    await screen.findByText('1:15');
+    expect(button(W.restMore)).not.toHaveAttribute('aria-disabled');
+    expect(output(W.plannedRest)).toHaveTextContent('1:15');
+    g.release(0);
+    await waitFor(async () => expect((await f.dump()).blocks[0]!.plannedRestSec).toBe(75));
     expect(output(W.plannedRest)).toHaveTextContent('1:15');
     expect(button(W.restMore)).toHaveFocus();
-    expect(button(W.restMore)).not.toHaveAttribute('aria-disabled');
   });
 
   it('ignores a click on a time-based Exercise button', async () => {

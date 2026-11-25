@@ -80,3 +80,34 @@ export function countingWorkouts(
   });
   return { store: wrapped, calls: () => count };
 }
+
+type Gate = { promise: Promise<void>; open(): void; fail(error: unknown): void };
+
+export function gatedCalls<A extends unknown[], R>(real: (...args: A) => Promise<R>) {
+  const gates: Gate[] = [];
+  const calls: A[] = [];
+  const gate = (index: number): Gate => {
+    while (gates.length <= index) {
+      let open!: () => void;
+      let fail!: (error: unknown) => void;
+      const promise = new Promise<void>((resolve, reject) => {
+        open = resolve;
+        fail = reject;
+      });
+      promise.catch(() => {});
+      gates.push({ promise, open, fail });
+    }
+    return gates[index]!;
+  };
+  return {
+    fn: async (...args: A): Promise<R> => {
+      const index = calls.length;
+      calls.push(args);
+      await gate(index).promise;
+      return real(...args);
+    },
+    calls,
+    release: (index: number) => gate(index).open(),
+    fail: (index: number, error: unknown = new Error('boom')) => gate(index).fail(error),
+  };
+}

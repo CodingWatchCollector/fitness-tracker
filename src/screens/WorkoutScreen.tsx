@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useRestAlerts } from '../app/alerts';
 import { useWakeLock } from '../app/wakeLock';
-import { useActiveWorkout } from '../app/useActiveWorkout';
+import { useActiveWorkout, withPlannedRest } from '../app/useActiveWorkout';
 import type { ActiveWorkout } from '../data';
 import { strings } from '../strings';
 import { Button } from '../ui/Button';
@@ -21,6 +21,7 @@ function stepPanel(
   active: ActiveWorkout,
   busy: boolean,
   run: ReturnType<typeof useActiveWorkout>['run'],
+  edit: ReturnType<typeof useActiveWorkout>['edit'],
 ) {
   const { step } = active;
   if (step.kind === 'picking') {
@@ -36,7 +37,11 @@ function stepPanel(
   const block = active.blocks.find((b) => b.block.id === step.blockId);
   if (!block) return null;
   const plannedRest = (sec: number) => {
-    run((s) => s.workouts.setPlannedRest(step.blockId, sec));
+    edit(
+      `plannedRest:${step.blockId}`,
+      (s) => s.workouts.setPlannedRest(step.blockId, sec),
+      (a) => withPlannedRest(a, step.blockId, sec),
+    );
   };
   const endBlock = () => {
     run((s) => s.workouts.endBlock(step.blockId));
@@ -100,7 +105,7 @@ function stepPanel(
 }
 
 export function WorkoutScreen() {
-  const { state, pending, failed, run } = useActiveWorkout();
+  const { state, pending, failed, run, edit } = useActiveWorkout();
   const [confirming, setConfirming] = useState(false);
   const finishRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -146,11 +151,10 @@ export function WorkoutScreen() {
         </Button>
       </div>
       {failed && <p role="alert">{strings.workout.actionFailed}</p>}
-      {stepPanel(active, pending, run)}
+      {stepPanel(active, pending, run, edit)}
       <WorkoutNote
         note={active.workout.note}
-        busy={pending}
-        onSave={(text) => run((s) => s.workouts.setNote(text))}
+        onSave={(text) => edit('note', (s) => s.workouts.setNote(text))}
       />
       <dialog
         ref={dialogRef}

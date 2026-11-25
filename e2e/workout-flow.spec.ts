@@ -376,3 +376,33 @@ test('AC-3 the Equipment add and delete dialogs are modal: the page behind is bl
   await expect(remove).toBeFocused();
   await expect(list.getByText('Red band', { exact: true })).toBeVisible();
 });
+
+test('AC-1 keeps Start and Finish enabled during quick planned-rest taps and saves both', async ({
+  page,
+}) => {
+  await startWorkoutWithPushUp(page);
+
+  const more = button(page, strings.workout.restMore);
+  const output = page.getByLabel(strings.workout.plannedRest);
+  await expect(output).toHaveText(/\d+:\d{2}/);
+  const before = parseClock((await output.textContent()) ?? '');
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+
+  await more.click();
+  await more.click();
+
+  for (const name of [
+    strings.workout.start,
+    strings.workout.endBlock.ready,
+    strings.workout.finish,
+  ]) {
+    expect(await button(page, name).getAttribute('aria-disabled')).toBeNull();
+  }
+  await expect(output).toHaveText(strings.clock(before + 30));
+
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await page.reload();
+  await expect(output).toHaveText(strings.clock(before + 30));
+});

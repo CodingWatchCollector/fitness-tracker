@@ -93,7 +93,9 @@ describe('live auto-close on the tick', () => {
     await screen.findByRole('timer', { name: W.restTimer });
     f.clock.set(sec(1000));
     await user.click(screen.getByRole('button', { name: W.restLess }));
-    await waitFor(() => expect(screen.getByLabelText(W.plannedRest)).toHaveTextContent('1:15'));
+    await waitFor(async () =>
+      expect((await f.store.workouts.current())!.blocks[0]!.block.plannedRestSec).toBe(75),
+    );
 
     await tick(f, AUTO_CLOSE);
     await settle();

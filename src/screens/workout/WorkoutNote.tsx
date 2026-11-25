@@ -6,16 +6,18 @@ import { Button } from '../../ui/Button';
 
 interface Props {
   note: string;
-  busy: boolean;
   onSave(text: string): Promise<RunResult>;
 }
 
-export function WorkoutNote({ note, busy, onSave }: Props) {
+export function WorkoutNote({ note, onSave }: Props) {
   const [text, setText] = useState(note);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const save = async () => {
+    setSaving(true);
     const result = await onSave(text);
+    setSaving(false);
     setSaved(result.ok);
   };
 
@@ -33,7 +35,7 @@ export function WorkoutNote({ note, busy, onSave }: Props) {
       />
       <Button
         className="button secondary"
-        disabled={busy}
+        disabled={saving}
         onClick={() => {
           save();
         }}
