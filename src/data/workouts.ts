@@ -16,6 +16,11 @@ import {
   type WorkoutRecords,
   type WorkoutStep,
 } from '../workout/machine';
+import {
+  pickSidesSuggestion,
+  validateSetDetails,
+  type SetDetailsInput,
+} from '../workout/setDetails';
 import type { FitnessDb } from './db';
 import type { Exercise, ExerciseBlock, Workout, WorkoutSet } from './types';
 
@@ -49,6 +54,7 @@ export interface ActiveWorkout {
   blocks: ActiveBlock[];
   step: WorkoutStep;
   autoCloseAt: number;
+  sidesSuggestion?: { left: number; right: number };
 }
 
 export const RECENT_LIMIT = 5;
@@ -62,6 +68,7 @@ export interface WorkoutsApi {
   startSet(blockId: string): Promise<ActiveWorkout>;
   doneSet(setId: string): Promise<ActiveWorkout>;
   saveReps(setId: string, reps: number): Promise<ActiveWorkout>;
+  saveSet(setId: string, details: SetDetailsInput): Promise<ActiveWorkout>;
   endBlock(blockId: string): Promise<ActiveWorkout>;
   setNote(note: string): Promise<ActiveWorkout>;
   finish(): Promise<null>;
@@ -154,7 +161,20 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
     const stepBlock = blocks.find((b) => b.block.id === derived.blockId)!;
     const first = await lastWorkoutFirstSet(stepBlock.block.exerciseId, workout.id);
     const repsSuggestion = pickRepsSuggestion(stepBlock.sets, derived.setId, first);
-    return { workout, blocks, step: { ...derived, repsSuggestion }, autoCloseAt };
+    const unilateralPending = stepBlock.exercise.unilateral;
+    const sidesSuggestion = pickSidesSuggestion(
+      stepBlock.sets,
+      derived.setId,
+      first,
+      repsSuggestion,
+    );
+    return {
+      workout,
+      blocks,
+      step: { ...derived, repsSuggestion },
+      autoCloseAt,
+      ...(unilateralPending ? { sidesSuggestion } : {}),
+    };
   }
 
   async function mutate(
@@ -183,6 +203,41 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
 
   const blockOf = (records: WorkoutRecords, id: string) => records.blocks.find((b) => b.id === id)!;
   const setOf = (records: WorkoutRecords, id: string) => records.sets.find((s) => s.id === id)!;
+
+  const repsOnly = (reps: number): SetDetailsInput => ({
+    reps,
+    repsLeft: null,
+    repsRight: null,
+    extras: [],
+    rir: null,
+    load: null,
+    tagLabels: [],
+    note: '',
+  });
+
+  async function writeDetails(
+    records: WorkoutRecords,
+    setId: string,
+    input: SetDetailsInput,
+    t: number,
+  ): Promise<void> {
+    const exercise = await db.exercises.get(
+      blockOf(records, setOf(records, setId).blockId).exerciseId,
+    );
+    const valid = exercise ? validateSetDetails(exercise, input) : 'invalid-value';
+    if (valid === 'invalid-value') throw new WorkoutStateError('invalid-value');
+    await db.sets.update(setId, {
+      reps: valid.reps,
+      repsLeft: valid.repsLeft,
+      repsRight: valid.repsRight,
+      extras: valid.extras,
+      rir: valid.rir,
+      load: valid.load,
+      tagIds: [],
+      note: valid.note,
+      updatedAt: t,
+    });
+  }
 
   const workouts: WorkoutsApi = {
     async current() {
@@ -300,10 +355,16 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       }),
 
     saveReps: (setId, reps) =>
-      mutate(async ({ step, t }) => {
+      mutate(async ({ records, step, t }) => {
         if (!isInt(reps, 0, REPS_MAX)) throw new WorkoutStateError('invalid-value');
         guard(step, { kind: 'saveReps', setId });
-        await db.sets.update(setId, { reps, updatedAt: t });
+        await writeDetails(records, setId, repsOnly(reps), t);
+      }),
+
+    saveSet: (setId, input) =>
+      mutate(async ({ records, step, t }) => {
+        guard(step, { kind: 'saveReps', setId });
+        await writeDetails(records, setId, input, t);
       }),
 
     endBlock: (blockId) =>

@@ -1,9 +1,10 @@
-import { useState } from 'react';
 import { useNow } from '../../app/clock';
-import { REPS_MAX, isSetSaved, type ActiveBlock } from '../../data';
+import type { ActiveBlock, ActiveWorkout } from '../../data';
 import { strings } from '../../strings';
 import { Button } from '../../ui/Button';
 import { elapsedSec, restView } from '../../workout/machine';
+import type { SetDetailsInput } from '../../workout/setDetails';
+import { SetDetailsForm } from './SetDetailsForm';
 import { Stepper } from './Stepper';
 
 const REST_MAX_UI_SEC = 600;
@@ -65,12 +66,12 @@ function PlannedRestStepper({
 }
 
 interface PanelProps {
-  active: ActiveBlock;
+  block: ActiveBlock;
   busy: boolean;
 }
 
 export function ReadyPanel({
-  active,
+  block,
   busy,
   onStart,
   onEndBlock,
@@ -78,12 +79,10 @@ export function ReadyPanel({
 }: PanelProps & { onStart(): void; onEndBlock(): void; onPlannedRest(sec: number): void }) {
   return (
     <section>
-      <h2>{active.exercise.name}</h2>
-      <PlannedRestStepper
-        value={active.block.plannedRestSec}
-        busy={busy}
-        onChange={onPlannedRest}
-      />
+      <h2 id="step-heading" tabIndex={-1}>
+        {block.exercise.name}
+      </h2>
+      <PlannedRestStepper value={block.block.plannedRestSec} busy={busy} onChange={onPlannedRest} />
       <Button type="button" className="button primary" disabled={busy} onClick={onStart}>
         {strings.workout.start}
       </Button>
@@ -95,7 +94,7 @@ export function ReadyPanel({
 }
 
 export function SetRunningPanel({
-  active,
+  block,
   busy,
   setNumber,
   startedAt,
@@ -103,7 +102,9 @@ export function SetRunningPanel({
 }: PanelProps & { setNumber: number; startedAt: number; onDone(): void }) {
   return (
     <section>
-      <h2>{active.exercise.name}</h2>
+      <h2 id="step-heading" tabIndex={-1}>
+        {block.exercise.name}
+      </h2>
       <h3>{strings.workout.setHeading(setNumber)}</h3>
       <SetTimer startedAt={startedAt} />
       <Button type="button" className="button primary" disabled={busy} onClick={onDone}>
@@ -113,37 +114,9 @@ export function SetRunningPanel({
   );
 }
 
-function RepsEntry({
-  suggestion,
-  busy,
-  onSave,
-}: {
-  suggestion: number;
-  busy: boolean;
-  onSave(reps: number): void;
-}) {
-  const [reps, setReps] = useState(suggestion);
-  return (
-    <>
-      <Stepper
-        outputLabel={strings.workout.reps}
-        display={String(reps)}
-        lessLabel={strings.workout.repsLess}
-        moreLabel={strings.workout.repsMore}
-        lessDisabled={reps <= 0}
-        moreDisabled={reps >= REPS_MAX}
-        onLess={() => setReps(Math.max(0, reps - 1))}
-        onMore={() => setReps(Math.min(REPS_MAX, reps + 1))}
-      />
-      <Button type="button" className="button primary" disabled={busy} onClick={() => onSave(reps)}>
-        {strings.workout.save}
-      </Button>
-    </>
-  );
-}
-
 export function RepsPanel({
   active,
+  block,
   busy,
   setId,
   setNumber,
@@ -152,30 +125,37 @@ export function RepsPanel({
   onSave,
   onPlannedRest,
 }: PanelProps & {
+  active: ActiveWorkout;
   setId: string;
   setNumber: number;
   suggestion: number;
   endedAt: number;
-  onSave(reps: number): void;
+  onSave(details: SetDetailsInput): void;
   onPlannedRest(sec: number): void;
 }) {
   return (
     <section>
-      <h2>{active.exercise.name}</h2>
+      <h2 id="step-heading" tabIndex={-1}>
+        {block.exercise.name}
+      </h2>
       <h3>{strings.workout.setHeading(setNumber)}</h3>
-      <RepsEntry key={setId} suggestion={suggestion} busy={busy} onSave={onSave} />
-      <RestTimer endedAt={endedAt} plannedRestSec={active.block.plannedRestSec} />
-      <PlannedRestStepper
-        value={active.block.plannedRestSec}
+      <RestTimer endedAt={endedAt} plannedRestSec={block.block.plannedRestSec} />
+      <SetDetailsForm
+        key={setId}
+        active={active}
+        block={block}
+        setId={setId}
         busy={busy}
-        onChange={onPlannedRest}
+        suggestion={suggestion}
+        onSave={onSave}
       />
+      <PlannedRestStepper value={block.block.plannedRestSec} busy={busy} onChange={onPlannedRest} />
     </section>
   );
 }
 
 export function RestPanel({
-  active,
+  block,
   busy,
   endedAt,
   onStart,
@@ -187,21 +167,13 @@ export function RestPanel({
   onEndBlock(): void;
   onPlannedRest(sec: number): void;
 }) {
-  const saved = active.sets.filter(isSetSaved);
   return (
     <section>
-      <h2>{active.exercise.name}</h2>
-      <RestTimer endedAt={endedAt} plannedRestSec={active.block.plannedRestSec} />
-      <PlannedRestStepper
-        value={active.block.plannedRestSec}
-        busy={busy}
-        onChange={onPlannedRest}
-      />
-      <ul className="set-lines">
-        {saved.map((set, i) => (
-          <li key={set.id}>{strings.workout.setLine(i + 1, set.reps ?? 0)}</li>
-        ))}
-      </ul>
+      <h2 id="step-heading" tabIndex={-1}>
+        {block.exercise.name}
+      </h2>
+      <RestTimer endedAt={endedAt} plannedRestSec={block.block.plannedRestSec} />
+      <PlannedRestStepper value={block.block.plannedRestSec} busy={busy} onChange={onPlannedRest} />
       <Button type="button" className="button primary" disabled={busy} onClick={onStart}>
         {strings.workout.start}
       </Button>

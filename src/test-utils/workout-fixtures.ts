@@ -12,6 +12,7 @@ import {
   type WorkoutStateErrorCode,
   WorkoutStateError,
 } from '../data';
+import type { SetDetailsInput } from '../workout/setDetails';
 import { rawStore } from './raw-idb';
 import { settle } from './settle';
 import { testClock, type TestClock } from './test-clock';
@@ -111,6 +112,38 @@ export async function baseResting(f: Fixture) {
   await f.at(sec(50)).doneSet(setId);
   await f.at(sec(55)).saveReps(setId, 12);
   return { workoutId: start.workout.id, blockId, setId };
+}
+
+export function details(overrides: Partial<SetDetailsInput> = {}): SetDetailsInput {
+  return {
+    reps: 10,
+    repsLeft: null,
+    repsRight: null,
+    extras: [],
+    rir: null,
+    load: null,
+    tagLabels: [],
+    note: '',
+    ...overrides,
+  };
+}
+
+/** Exercise block opened T+10s, Set 1 started T+20s, Done T+50s: step reps-pending. */
+export async function repsPendingOn(f: Fixture, exercise = 'Push-up') {
+  const start = await f.at(T).start();
+  const opened = await f.at(sec(10)).openBlock(f.id(exercise));
+  const blockId = opened.blocks[0]!.block.id;
+  const running = await f.at(sec(20)).startSet(blockId);
+  const setId = running.blocks[0]!.sets[0]!.id;
+  await f.at(sec(50)).doneSet(setId);
+  return { workoutId: start.workout.id, blockId, setId };
+}
+
+/** Pistol squat block opened T+10s, Set 1 started T+20s, Done T+50s, left 5 / right 6 saved T+55s: step resting. */
+export async function pistolResting(f: Fixture) {
+  const { workoutId, blockId, setId } = await repsPendingOn(f, 'Pistol squat');
+  await f.at(sec(55)).saveSet(setId, details({ reps: null, repsLeft: 5, repsRight: 6 }));
+  return { workoutId, blockId, setId };
 }
 
 /** Run one more Set on the base block: Set 2 started T+130s, Done T+160s, saved T+165s. */

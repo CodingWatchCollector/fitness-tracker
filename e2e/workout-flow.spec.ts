@@ -407,3 +407,48 @@ test('AC-1 keeps Start and Finish enabled during quick planned-rest taps and sav
   await page.reload();
   await expect(output).toHaveText(strings.clock(before + 30));
 });
+
+test('AC-13 logs left and right Reps, RIR and a Note for a Pistol squat Set and keeps them after a reload', async ({
+  page,
+}) => {
+  await page.goto(baseURL);
+  await button(page, strings.home.startWorkout).click();
+  await page.getByRole('searchbox', { name: strings.picker.search }).fill('pistol');
+  await button(page, 'Pistol squat').click();
+  await expect(page.getByRole('heading', { name: 'Pistol squat', exact: true })).toBeVisible();
+
+  await button(page, strings.workout.start).click();
+  await button(page, strings.workout.done).click();
+
+  const fewerLeft = button(page, 'Fewer left reps');
+  await expect(fewerLeft).toBeVisible();
+  const leftOut = page.getByRole('status', { name: 'Left reps', exact: true });
+  const rightOut = page.getByRole('status', { name: 'Right reps', exact: true });
+  await expect(leftOut).toBeVisible();
+  await expect(rightOut).toBeVisible();
+  for (let i = 0; i < 4; i++) await fewerLeft.click();
+  for (let i = 0; i < 5; i++) await button(page, 'Fewer right reps').click();
+  await expect(leftOut).toHaveText('6');
+  await expect(rightOut).toHaveText('5');
+
+  await page
+    .getByRole('group', { name: 'RIR' })
+    .getByRole('button', { name: '3+', exact: true })
+    .click();
+  await page.locator('summary', { hasText: /^Note$/ }).click();
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('wobbly');
+  await button(page, strings.workout.save).click();
+
+  await expect(button(page, strings.workout.endBlock.resting)).toBeVisible();
+  const log = () => page.getByRole('region', { name: 'Sets', exact: true });
+  const expectLog = async () => {
+    await expect(log().getByText('Set 1: 6 left, 5 right', { exact: true })).toBeVisible();
+    await expect(log().getByText('RIR 3+', { exact: true })).toBeVisible();
+    await expect(log().getByText('wobbly', { exact: true })).toBeVisible();
+  };
+  await expectLog();
+
+  await page.reload();
+  await expectLog();
+  await expect(page.getByRole('timer', { name: strings.workout.restTimer })).toBeVisible();
+});

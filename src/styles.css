@@ -418,3 +418,59 @@ a {
   box-sizing: border-box;
   font: inherit;
 }
+
+.set-details {
+  display: grid;
+  gap: 12px;
+}
+
+.rir-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rir-row .button.secondary {
+  flex: 1;
+  margin-top: 0;
+}
+
+.rir-row .button.secondary[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.disclosure summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--tap);
+  align-items: center;
+  cursor: pointer;
+}
+
+.summary-value {
+  color: var(--muted);
+}
+
+.disclosure textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  font: inherit;
+}
+
+.workout .set-log {
+  display: grid;
+  gap: 8px;
+}
+
+.set-lines li {
+  display: grid;
+  gap: 2px;
+}
+
+.set-detail,
+.set-note {
+  margin: 0;
+  font-size: 0.875rem;
+}

@@ -54,6 +54,7 @@ _Avoid_: Round, attempt
 
 **Reps**:
 The number of clean, full repetitions in a Set, excluding Extras.
+For a unilateral Exercise, Reps is the lower of the left and right Reps; both sides are kept as left and right Reps.
 _Avoid_: Count, total
 
 **Extra**:

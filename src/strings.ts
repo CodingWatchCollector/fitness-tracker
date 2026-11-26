@@ -1,10 +1,12 @@
 import type {
   Apparatus,
   ExerciseType,
+  ExtraKind,
   LoadDirection,
   MovementPattern,
   Muscle,
   Phase,
+  Rir,
 } from './data';
 
 const labels = {
@@ -101,6 +103,8 @@ export const strings = {
     setHeading: (n: number) => `Set ${n}`,
     setLine: (n: number, reps: number) =>
       reps === 1 ? `Set ${n}: 1 rep` : `Set ${n}: ${reps} reps`,
+    setLineSides: (n: number, left: number, right: number) =>
+      `Set ${n}: ${left} left, ${right} right`,
     start: 'Start',
     done: 'Done',
     save: 'Save',
@@ -114,6 +118,49 @@ export const strings = {
     },
     actionFailed: 'That did not work. Try again.',
   },
+  details: {
+    separator: ' \u00b7 ',
+    repsLeft: 'Left reps',
+    repsRight: 'Right reps',
+    leftLess: 'Fewer left reps',
+    leftMore: 'More left reps',
+    rightLess: 'Fewer right reps',
+    rightMore: 'More right reps',
+    rir: {
+      label: 'RIR',
+      value: { 0: '0', 1: '1', 2: '2', 3: '3+' } satisfies Record<Rir, string>,
+      line: { 0: 'RIR 0', 1: 'RIR 1', 2: 'RIR 2', 3: 'RIR 3+' } satisfies Record<Rir, string>,
+    },
+    extras: {
+      summary: 'Extras',
+      kind: {
+        'negatives': 'Negatives',
+        'partials': 'Partials',
+        'assisted reps': 'Assisted reps',
+        'hold': 'Hold',
+      } satisfies Record<ExtraKind, string>,
+      less: {
+        'negatives': 'Fewer negatives',
+        'partials': 'Fewer partials',
+        'assisted reps': 'Fewer assisted reps',
+        'hold': 'Shorter hold',
+      } satisfies Record<ExtraKind, string>,
+      more: {
+        'negatives': 'More negatives',
+        'partials': 'More partials',
+        'assisted reps': 'More assisted reps',
+        'hold': 'Longer hold',
+      } satisfies Record<ExtraKind, string>,
+      amount: {
+        'negatives': (n: number) => (n === 1 ? '1 negative' : `${n} negatives`),
+        'partials': (n: number) => (n === 1 ? '1 partial' : `${n} partials`),
+        'assisted reps': (n: number) => (n === 1 ? '1 assisted rep' : `${n} assisted reps`),
+        'hold': (n: number) => `${n} s hold`,
+      } satisfies Record<ExtraKind, (n: number) => string>,
+    },
+    note: 'Note',
+  },
+  setLog: { title: 'Sets', group: (exercise: string) => `${exercise} Sets` },
   back: 'Back to exercises',
   none: 'None',
   seconds: (n: number) => `${n} s`,

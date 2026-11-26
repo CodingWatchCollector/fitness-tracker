@@ -331,7 +331,7 @@ describe('the Set loop through the UI', () => {
     expect(await screen.findByRole('status', { name: W.reps })).toBeInTheDocument();
   });
 
-  it('makes Save unavailable while saveReps is pending', async () => {
+  it('makes Save unavailable while saveSet is pending', async () => {
     const user = userEvent.setup();
     const f = await setup();
     await f.at(T).start();
@@ -340,9 +340,9 @@ describe('the Set loop through the UI', () => {
     await f.at(sec(30)).doneSet(running.blocks[0]!.sets[0]!.id);
     const gate = deferred<void>();
     const store = withWorkouts(f.store, {
-      saveReps: async (id, reps) => {
+      saveSet: async (id, d) => {
         await gate.promise;
-        return f.store.workouts.saveReps(id, reps);
+        return f.store.workouts.saveSet(id, d);
       },
     });
     renderApp(store, f.clock, '/workout');

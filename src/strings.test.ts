@@ -49,4 +49,67 @@ describe('strings', () => {
       saved: 'Note saved.',
     });
   });
+
+  it('formats Extra amounts per kind', () => {
+    const a = strings.details.extras.amount;
+    expect(a.negatives(1)).toBe('1 negative');
+    expect(a.negatives(2)).toBe('2 negatives');
+    expect(a.partials(1)).toBe('1 partial');
+    expect(a.partials(2)).toBe('2 partials');
+    expect(a['assisted reps'](1)).toBe('1 assisted rep');
+    expect(a['assisted reps'](2)).toBe('2 assisted reps');
+    expect(a.hold(5)).toBe('5 s hold');
+  });
+
+  it('keeps one label per Extra kind', () => {
+    const e = strings.details.extras;
+    expect(e.summary).toBe('Extras');
+    expect(e.kind).toEqual({
+      'negatives': 'Negatives',
+      'partials': 'Partials',
+      'assisted reps': 'Assisted reps',
+      'hold': 'Hold',
+    });
+    expect(e.less).toEqual({
+      'negatives': 'Fewer negatives',
+      'partials': 'Fewer partials',
+      'assisted reps': 'Fewer assisted reps',
+      'hold': 'Shorter hold',
+    });
+    expect(e.more).toEqual({
+      'negatives': 'More negatives',
+      'partials': 'More partials',
+      'assisted reps': 'More assisted reps',
+      'hold': 'Longer hold',
+    });
+  });
+
+  it('keeps one text per RIR value', () => {
+    const r = strings.details.rir;
+    expect(r.label).toBe('RIR');
+    expect([0, 1, 2, 3].map((v) => r.value[v as 0 | 1 | 2 | 3])).toEqual(['0', '1', '2', '3+']);
+    expect([0, 1, 2, 3].map((v) => r.line[v as 0 | 1 | 2 | 3])).toEqual([
+      'RIR 0',
+      'RIR 1',
+      'RIR 2',
+      'RIR 3+',
+    ]);
+  });
+
+  it('formats the Set details and Sets log text', () => {
+    const d = strings.details;
+    expect(strings.workout.setLineSides(1, 5, 6)).toBe('Set 1: 5 left, 6 right');
+    expect(strings.setLog.title).toBe('Sets');
+    expect(strings.setLog.group('Push-up')).toBe('Push-up Sets');
+    expect(d.separator).toBe(' \u00b7 ');
+    expect([d.repsLeft, d.repsRight, d.leftLess, d.leftMore, d.rightLess, d.rightMore]).toEqual([
+      'Left reps',
+      'Right reps',
+      'Fewer left reps',
+      'More left reps',
+      'Fewer right reps',
+      'More right reps',
+    ]);
+    expect(d.note).toBe('Note');
+  });
 });

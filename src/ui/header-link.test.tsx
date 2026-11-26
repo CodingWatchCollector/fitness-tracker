@@ -45,6 +45,7 @@ function stubStore(
       startSet: unused,
       doneSet: unused,
       saveReps: unused,
+      saveSet: unused,
       endBlock: unused,
       setNote: unused,
       finish: unused,

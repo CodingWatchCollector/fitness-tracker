@@ -7,6 +7,7 @@ import type { ActiveWorkout } from '../data';
 import { strings } from '../strings';
 import { Button } from '../ui/Button';
 import { restInputOf } from '../workout/restAlerts';
+import { SetLog } from './workout/SetLog';
 import { WorkoutNote } from './workout/WorkoutNote';
 import { ExercisePicker } from './workout/ExercisePicker';
 import {
@@ -52,7 +53,7 @@ function stepPanel(
     case 'ready':
       return (
         <ReadyPanel
-          active={block}
+          block={block}
           busy={busy}
           onStart={() => {
             run((s) => s.workouts.startSet(step.blockId));
@@ -64,7 +65,7 @@ function stepPanel(
     case 'set-running':
       return (
         <SetRunningPanel
-          active={block}
+          block={block}
           busy={busy}
           setNumber={setNumber(step.setId)}
           startedAt={step.startedAt}
@@ -76,14 +77,15 @@ function stepPanel(
     case 'reps-pending':
       return (
         <RepsPanel
-          active={block}
+          active={active}
+          block={block}
           busy={busy}
           setId={step.setId}
           setNumber={setNumber(step.setId)}
           suggestion={step.repsSuggestion}
           endedAt={step.endedAt}
-          onSave={(reps) => {
-            run((s) => s.workouts.saveReps(step.setId, reps));
+          onSave={(details) => {
+            run((s) => s.workouts.saveSet(step.setId, details));
           }}
           onPlannedRest={plannedRest}
         />
@@ -91,7 +93,7 @@ function stepPanel(
     case 'resting':
       return (
         <RestPanel
-          active={block}
+          block={block}
           busy={busy}
           endedAt={step.endedAt}
           onStart={() => {
@@ -152,6 +154,7 @@ export function WorkoutScreen() {
       </div>
       {failed && <p role="alert">{strings.workout.actionFailed}</p>}
       {stepPanel(active, pending, run, edit)}
+      <SetLog active={active} />
       <WorkoutNote
         note={active.workout.note}
         onSave={(text) => edit('note', (s) => s.workouts.setNote(text))}
