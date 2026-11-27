@@ -43,6 +43,7 @@ describe('start and the single active Workout', () => {
       blocks: [],
       step: { kind: 'picking' },
       autoCloseAt: T + H3,
+      refs: { tags: {}, equipmentItems: {} },
     });
     expect(await f.store.workouts.current()).toEqual(started);
 

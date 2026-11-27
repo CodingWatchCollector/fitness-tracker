@@ -112,4 +112,19 @@ describe('strings', () => {
     ]);
     expect(d.note).toBe('Note');
   });
+
+  it('keeps one Load text per direction and per kind of Load', () => {
+    const l = strings.details.load;
+    expect(l.direction.harder).toBe('Harder (added load)');
+    expect(l.direction.easier).toBe('Easier (assistance)');
+    expect(l.line.kg.harder(10)).toBe('10 kg added');
+    expect(l.line.kg.easier(10)).toBe('10 kg assist');
+    expect(l.line.item.harder('Red band')).toBe('Red band added');
+    expect(l.line.item.easier('Red band')).toBe('Red band assist');
+  });
+
+  it('formats the Tag and unavailable texts', () => {
+    expect(strings.details.tags.remove('not clean')).toBe('Remove tag not clean');
+    expect(strings.details.unavailable).toBe('Could not load. You can still save the Set.');
+  });
 });

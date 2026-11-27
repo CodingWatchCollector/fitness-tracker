@@ -1,5 +1,7 @@
+import { isValidKg, labelKey, normalizeLabel } from '../data/equipment';
 import type { Exercise, LoadDirection, Rir, WorkoutSet } from '../data/types';
-import { EXTRA_KINDS, RIR_VALUES } from '../data/types';
+import { EXTRA_KINDS, LOAD_DIRECTIONS, RIR_VALUES } from '../data/types';
+import type { ActiveWorkout } from '../data/workouts';
 import { REPS_MAX, byOrder, isLive, isSetSaved } from './machine';
 
 export type Extra = WorkoutSet['extras'][number];
@@ -33,12 +35,41 @@ export type NormalizedDetails = {
 export const EXTRA_COUNT_MAX = 50;
 export const EXTRA_HOLD_MAX_SEC = 600;
 export const SET_NOTE_MAX = 500;
+export const TAG_LABEL_MAX = 40;
+export const TAGS_PER_SET_MAX = 10;
 
 const isCount = (n: number | null): n is number =>
   n !== null && Number.isInteger(n) && n >= 0 && n <= REPS_MAX;
 
 function extraMax(kind: Extra['kind']): number {
   return kind === 'hold' ? EXTRA_HOLD_MAX_SEC : EXTRA_COUNT_MAX;
+}
+
+function normalizeLoad(load: SetDetailsInput['load']): WorkoutSet['load'] | 'invalid-value' {
+  if (load === null) return null;
+  if (!LOAD_DIRECTIONS.includes(load.direction)) return 'invalid-value';
+  const { kg, equipmentItemId, direction } = load;
+  if (kg !== null && equipmentItemId === null && isValidKg(kg)) {
+    return { kg, equipmentItemId: null, direction };
+  }
+  if (kg === null && typeof equipmentItemId === 'string' && equipmentItemId !== '') {
+    return { kg: null, equipmentItemId, direction };
+  }
+  return 'invalid-value';
+}
+
+function normalizeTags(tagLabels: string[]): string[] | 'invalid-value' {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  for (const raw of tagLabels) {
+    const label = normalizeLabel(raw);
+    if (label === '' || label.length > TAG_LABEL_MAX) return 'invalid-value';
+    const key = labelKey(label);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    labels.push(label);
+  }
+  return labels.length > TAGS_PER_SET_MAX ? 'invalid-value' : labels;
 }
 
 export function validateSetDetails(
@@ -77,8 +108,11 @@ export function validateSetDetails(
   const note = input.note.trim();
   if (note.length > SET_NOTE_MAX) return 'invalid-value';
 
-  // Load and Tags arrive with c2b; until then any value is rejected rather than dropped.
-  if (input.load !== null || input.tagLabels.length > 0) return 'invalid-value';
+  const load = normalizeLoad(input.load);
+  if (load === 'invalid-value') return 'invalid-value';
+
+  const labels = normalizeTags(input.tagLabels);
+  if (labels === 'invalid-value') return 'invalid-value';
 
   return {
     reps,
@@ -86,8 +120,8 @@ export function validateSetDetails(
     repsRight: exercise.unilateral ? input.repsRight : null,
     extras,
     rir: input.rir,
-    load: null,
-    labels: [],
+    load,
+    labels,
     note,
   };
 }
@@ -99,25 +133,42 @@ function sidesOf(set: WorkoutSet, fallback: number): { left: number; right: numb
   return { left: set.reps ?? fallback, right: set.reps ?? fallback };
 }
 
+function previousSaved(blockSets: WorkoutSet[], setId: string): WorkoutSet | undefined {
+  const live = blockSets.filter(isLive).sort(byOrder);
+  const index = live.findIndex((s) => s.id === setId);
+  return (index < 0 ? live : live.slice(0, index)).filter(isSetSaved).at(-1);
+}
+
 export function pickSidesSuggestion(
   blockSets: WorkoutSet[],
   setId: string,
   lastWorkoutFirstSet: WorkoutSet | undefined,
   repsSuggestion: number,
 ): { left: number; right: number } {
-  const live = blockSets.filter(isLive).sort(byOrder);
-  const index = live.findIndex((s) => s.id === setId);
-  const previous = (index < 0 ? live : live.slice(0, index)).filter(isSetSaved).at(-1);
+  const previous = previousSaved(blockSets, setId);
   const source = previous ?? lastWorkoutFirstSet;
   return source ? sidesOf(source, repsSuggestion) : { left: repsSuggestion, right: repsSuggestion };
 }
 
+function prefillLoad(
+  load: WorkoutSet['load'],
+  refs?: ActiveWorkout['refs'],
+): SetDetailsInput['load'] {
+  if (!load) return null;
+  if (load.kg !== null) return { kg: load.kg, equipmentItemId: null, direction: load.direction };
+  const item =
+    load.equipmentItemId === null ? undefined : refs?.equipmentItems[load.equipmentItemId];
+  if (!item || item.deletedAt !== null) return null;
+  return { kg: null, equipmentItemId: item.id, direction: load.direction };
+}
+
 export function detailsPrefill(
   exercise: Exercise,
-  _blockSets: WorkoutSet[],
-  _setId: string,
+  blockSets: WorkoutSet[],
+  setId: string,
   repsSuggestion: number,
   sides: { left: number; right: number } | undefined,
+  refs?: ActiveWorkout['refs'],
 ): SetDetailsInput {
   const unilateral = exercise.unilateral;
   return {
@@ -126,7 +177,7 @@ export function detailsPrefill(
     repsRight: unilateral ? (sides?.right ?? repsSuggestion) : null,
     extras: [],
     rir: null,
-    load: null,
+    load: prefillLoad(previousSaved(blockSets, setId)?.load ?? null, refs),
     tagLabels: [],
     note: '',
   };

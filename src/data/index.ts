@@ -1,6 +1,7 @@
 import { openDb } from './db';
 import { SEED_IDS, buildSeedExercises } from './seed';
 import { createEquipment, type EquipmentApi } from './equipment';
+import { createTags, type TagsApi } from './tags';
 import { createWorkouts, type WorkoutsApi } from './workouts';
 import type { Exercise } from './types';
 
@@ -24,6 +25,17 @@ export {
   type EquipmentApi,
   type EquipmentItemInput,
 } from './equipment';
+export type { TagsApi } from './tags';
+export {
+  EXTRA_COUNT_MAX,
+  EXTRA_HOLD_MAX_SEC,
+  SET_NOTE_MAX,
+  TAGS_PER_SET_MAX,
+  TAG_LABEL_MAX,
+  type Extra,
+  type LoadInput,
+  type SetDetailsInput,
+} from '../workout/setDetails';
 export {
   RECENT_LIMIT,
   WORKOUT_NOTE_MAX,
@@ -43,6 +55,7 @@ export interface DataStore {
   };
   workouts: WorkoutsApi;
   equipment: EquipmentApi;
+  tags: TagsApi;
   onVersionChange(cb: () => void): () => void;
   close(): void;
 }
@@ -83,6 +96,7 @@ export function openDataStore(options: { name?: string; now?: () => number } = {
     },
     workouts,
     equipment: createEquipment(db, ready, now),
+    tags: createTags(db, ready),
     onVersionChange,
     close() {
       db.close();

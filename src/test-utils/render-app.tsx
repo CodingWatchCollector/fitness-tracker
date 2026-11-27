@@ -57,6 +57,10 @@ export function withEquipment(
   return { ...store, equipment: { ...store.equipment, ...overrides } };
 }
 
+export function withTags(store: DataStore, overrides: Partial<DataStore['tags']>): DataStore {
+  return { ...store, tags: { ...store.tags, ...overrides } };
+}
+
 export function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {

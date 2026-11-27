@@ -107,8 +107,6 @@ describe('validateSetDetails', () => {
     ['rir -1', pushUp, details({ rir: -1 as 0 })],
     ['a 501-character note', pushUp, details({ note: 'x'.repeat(501) })],
     ['a 501-character note after trim', pushUp, details({ note: ` ${'x'.repeat(501)} ` })],
-    ['a load', pushUp, details({ load: { kg: 10, equipmentItemId: null, direction: 'harder' } })],
-    ['a tag label', pushUp, details({ tagLabels: ['x'] })],
     ['sides on a bilateral Exercise', pushUp, details({ reps: 8, repsLeft: 4, repsRight: 4 })],
     ['one missing side', pistol, details({ reps: null, repsLeft: 5, repsRight: null })],
     ['reps on a unilateral Exercise', pistol, details({ reps: 5, repsLeft: 5, repsRight: 6 })],
@@ -207,5 +205,128 @@ describe('pickSidesSuggestion', () => {
   it('uses the Reps suggestion when there is no earlier Set', () => {
     const s1 = savedSet('s1', 1, { reps: null });
     expect(pickSidesSuggestion([s1], 's1', undefined, 10)).toEqual({ left: 10, right: 10 });
+  });
+});
+
+const kgLoad = (kg: number, direction: 'harder' | 'easier' = 'harder') => ({
+  kg,
+  equipmentItemId: null,
+  direction,
+});
+const itemLoad = (id: string, direction: 'harder' | 'easier' = 'harder') => ({
+  kg: null,
+  equipmentItemId: id,
+  direction,
+});
+
+describe('validateSetDetails Load', () => {
+  it('normalises a kg Load and an item Load to the three keys', () => {
+    expect(validateSetDetails(pushUp, details({ load: kgLoad(10) }))).toMatchObject({
+      load: { kg: 10, equipmentItemId: null, direction: 'harder' },
+    });
+    expect(validateSetDetails(pushUp, details({ load: itemLoad('i1', 'easier') }))).toMatchObject({
+      load: { kg: null, equipmentItemId: 'i1', direction: 'easier' },
+    });
+  });
+
+  const bad: [string, SetDetailsInput['load']][] = [
+    ['kg and an item', { kg: 10, equipmentItemId: 'i1', direction: 'harder' } as never],
+    ['neither kg nor item', { kg: null, equipmentItemId: null, direction: 'harder' } as never],
+    ['an empty item id', itemLoad('')],
+    ['kg 0', kgLoad(0)],
+    ['kg 0.3', kgLoad(0.3)],
+    ['kg 500.5', kgLoad(500.5)],
+    ['kg NaN', kgLoad(NaN)],
+    ['direction up', { kg: 10, equipmentItemId: null, direction: 'up' } as never],
+  ];
+  it.each(bad)('rejects %s', (_name, load) => {
+    expect(validateSetDetails(pushUp, details({ load }))).toBe('invalid-value');
+  });
+
+  it('accepts kg 0.5 and 500', () => {
+    expect(validateSetDetails(pushUp, details({ load: kgLoad(0.5) }))).not.toBe('invalid-value');
+    expect(validateSetDetails(pushUp, details({ load: kgLoad(500) }))).not.toBe('invalid-value');
+  });
+});
+
+describe('validateSetDetails Tags', () => {
+  const labels = (tagLabels: string[]) => validateSetDetails(pushUp, details({ tagLabels }));
+
+  it('normalises labels and collapses duplicates by case, keeping the first', () => {
+    expect(labels([' not   clean ', 'NOT clean', 'Slow  eccentric'])).toMatchObject({
+      labels: ['not clean', 'Slow eccentric'],
+    });
+  });
+
+  it.each([
+    ['a blank label', ['   ']],
+    ['a 41-character label', ['x'.repeat(41)]],
+    ['11 distinct labels', Array.from({ length: 11 }, (_, i) => `t${i}`)],
+  ])('rejects %s', (_name, input) => {
+    expect(labels(input)).toBe('invalid-value');
+  });
+
+  it('accepts a 40-character label, 10 labels, and 11 labels collapsing to 10', () => {
+    expect(labels(['x'.repeat(40)])).not.toBe('invalid-value');
+    expect(labels(Array.from({ length: 10 }, (_, i) => `t${i}`))).not.toBe('invalid-value');
+    const collapsing = ['a', 'A', ...Array.from({ length: 9 }, (_, i) => `t${i}`)];
+    expect(labels(collapsing)).toMatchObject({ labels: expect.arrayContaining(['a']) as string[] });
+    expect((labels(collapsing) as { labels: string[] }).labels).toHaveLength(10);
+  });
+});
+
+describe('detailsPrefill Load', () => {
+  const refs = (items: Record<string, { name: string; deletedAt: number | null }>) => ({
+    tags: {},
+    equipmentItems: Object.fromEntries(
+      Object.entries(items).map(([id, v]) => [
+        id,
+        { id, createdAt: T, updatedAt: T, nominalKg: 15, ...v },
+      ]),
+    ),
+  });
+
+  it('copies a kg Load from the previous saved Set', () => {
+    const s1 = savedSet('s1', 1, { load: kgLoad(10) });
+    const s2 = savedSet('s2', 2, { reps: null });
+    expect(detailsPrefill(pushUp, [s1, s2], 's2', 10, undefined, refs({})).load).toEqual({
+      kg: 10,
+      equipmentItemId: null,
+      direction: 'harder',
+    });
+  });
+
+  it('copies an item Load while the item is live and drops it once soft-deleted', () => {
+    const s1 = savedSet('s1', 1, { load: itemLoad('red', 'easier') });
+    const s2 = savedSet('s2', 2, { reps: null });
+    expect(
+      detailsPrefill(
+        pushUp,
+        [s1, s2],
+        's2',
+        10,
+        undefined,
+        refs({ red: { name: 'Red band', deletedAt: null } }),
+      ).load,
+    ).toEqual({ kg: null, equipmentItemId: 'red', direction: 'easier' });
+    expect(
+      detailsPrefill(
+        pushUp,
+        [s1, s2],
+        's2',
+        10,
+        undefined,
+        refs({ red: { name: 'Red band', deletedAt: T } }),
+      ).load,
+    ).toBeNull();
+    expect(detailsPrefill(pushUp, [s1, s2], 's2', 10, undefined, refs({})).load).toBeNull();
+    expect(detailsPrefill(pushUp, [s1, s2], 's2', 10, undefined).load).toBeNull();
+  });
+
+  it('is null without a previous Set or Load', () => {
+    const s1 = savedSet('s1', 1);
+    const s2 = savedSet('s2', 2, { reps: null });
+    expect(detailsPrefill(pushUp, [s2], 's2', 10, undefined, refs({})).load).toBeNull();
+    expect(detailsPrefill(pushUp, [s1, s2], 's2', 10, undefined, refs({})).load).toBeNull();
   });
 });

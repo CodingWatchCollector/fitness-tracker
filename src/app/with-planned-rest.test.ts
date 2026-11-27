@@ -55,6 +55,7 @@ function active(step: ActiveWorkout['step']): ActiveWorkout {
     ],
     step,
     autoCloseAt: 99,
+    refs: { tags: {}, equipmentItems: {} },
   };
 }
 

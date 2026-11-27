@@ -404,6 +404,34 @@ test('AC-1 keeps Start and Finish enabled during quick planned-rest taps and sav
   await expect(output).toHaveText(strings.clock(before + 30));
 
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (sec) =>
+          new Promise<boolean>((resolve, reject) => {
+            const open = indexedDB.open('fitness-tracker');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const req = db
+                .transaction('exerciseBlocks', 'readonly')
+                .objectStore('exerciseBlocks')
+                .getAll();
+              req.onerror = () => reject(req.error);
+              req.onsuccess = () => {
+                db.close();
+                resolve(
+                  (req.result as { plannedRestSec: number }[]).some(
+                    (b) => b.plannedRestSec === sec,
+                  ),
+                );
+              };
+            };
+          }),
+        before + 30,
+      ),
+    )
+    .toBe(true);
   await page.reload();
   await expect(output).toHaveText(strings.clock(before + 30));
 });
@@ -444,6 +472,83 @@ test('AC-13 logs left and right Reps, RIR and a Note for a Pistol squat Set and 
   const expectLog = async () => {
     await expect(log().getByText('Set 1: 6 left, 5 right', { exact: true })).toBeVisible();
     await expect(log().getByText('RIR 3+', { exact: true })).toBeVisible();
+    await expect(log().getByText('wobbly', { exact: true })).toBeVisible();
+  };
+  await expectLog();
+
+  await page.reload();
+  await expectLog();
+  await expect(page.getByRole('timer', { name: strings.workout.restTimer })).toBeVisible();
+});
+
+test('AC-19 logs an Equipment item Load and a Tag for a Pistol squat Set and keeps them after a reload', async ({
+  page,
+}) => {
+  await page.goto(baseURL);
+  await page.getByRole('link', { name: 'Equipment items', exact: true }).click();
+  await expect(page).toHaveURL(/\/equipment$/);
+  await button(page, 'Add Equipment item').click();
+  const addDialog = page.getByRole('dialog', { name: 'New Equipment item', exact: true });
+  await expect(addDialog).toBeVisible();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Red band');
+  await page.getByRole('spinbutton', { name: 'Nominal weight (kg)', exact: true }).fill('15');
+  await addDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(addDialog).toBeHidden();
+  const list = page.getByRole('list', { name: 'Equipment items', exact: true });
+  await expect(list.getByText('Red band', { exact: true })).toBeVisible();
+  await expect(list.getByText('15 kg', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: strings.appName }).click();
+  await button(page, strings.home.startWorkout).click();
+  await page.getByRole('searchbox', { name: strings.picker.search }).fill('pistol');
+  await button(page, 'Pistol squat').click();
+  await expect(page.getByRole('heading', { name: 'Pistol squat', exact: true })).toBeVisible();
+
+  await button(page, strings.workout.start).click();
+  await button(page, strings.workout.done).click();
+
+  const fewerLeft = button(page, 'Fewer left reps');
+  await expect(fewerLeft).toBeVisible();
+  const leftOut = page.getByRole('status', { name: 'Left reps', exact: true });
+  const rightOut = page.getByRole('status', { name: 'Right reps', exact: true });
+  await expect(leftOut).toBeVisible();
+  await expect(rightOut).toBeVisible();
+  for (let i = 0; i < 4; i++) await fewerLeft.click();
+  for (let i = 0; i < 5; i++) await button(page, 'Fewer right reps').click();
+  await expect(leftOut).toHaveText('6');
+  await expect(rightOut).toHaveText('5');
+
+  await page
+    .getByRole('group', { name: 'RIR' })
+    .getByRole('button', { name: '3+', exact: true })
+    .click();
+
+  const loadSummary = page.locator('summary', { hasText: /^Load$/ });
+  await expect(loadSummary).toBeVisible();
+  await loadSummary.click();
+  await page.getByRole('radio', { name: 'Equipment item', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Equipment item', exact: true })
+    .selectOption({ label: 'Red band' });
+
+  const tagsSummary = page.locator('summary', { hasText: /^Tags$/ });
+  await expect(tagsSummary).toBeVisible();
+  await tagsSummary.click();
+  const tagBox = page.getByRole('textbox', { name: 'Tag', exact: true });
+  await tagBox.fill('not clean');
+  await tagBox.press('Enter');
+  await expect(button(page, 'Remove tag not clean')).toBeVisible();
+
+  await page.locator('summary', { hasText: /^Note$/ }).click();
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('wobbly');
+  await button(page, strings.workout.save).click();
+
+  await expect(button(page, strings.workout.endBlock.resting)).toBeVisible();
+  const log = () => page.getByRole('region', { name: 'Sets', exact: true });
+  const detail = ['RIR 3+', 'Red band assist', 'not clean'].join(strings.details.separator);
+  const expectLog = async () => {
+    await expect(log().getByText('Set 1: 6 left, 5 right', { exact: true })).toBeVisible();
+    await expect(log().getByText(detail, { exact: true })).toBeVisible();
     await expect(log().getByText('wobbly', { exact: true })).toBeVisible();
   };
   await expectLog();

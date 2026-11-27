@@ -194,8 +194,6 @@ describe('workouts.saveSet validation and state', () => {
     ['rir 4', details({ rir: 4 as 3 })],
     ['rir -1', details({ rir: -1 as 0 })],
     ['a 501-character note', details({ note: ` ${'x'.repeat(501)} ` })],
-    ['a load', details({ load: { kg: 10, equipmentItemId: null, direction: 'harder' } })],
-    ['a tag label', details({ tagLabels: ['x'] })],
   ];
   it.each(bad)('rejects %s and writes nothing', async (_name, input) => {
     const f = await setup();

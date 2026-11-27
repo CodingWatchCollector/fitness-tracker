@@ -139,6 +139,20 @@ export async function repsPendingOn(f: Fixture, exercise = 'Push-up') {
   return { workoutId: start.workout.id, blockId, setId };
 }
 
+export function addRedBand(f: Fixture): Promise<EquipmentItem> {
+  return f.store.equipment.add({ name: 'Red band', nominalKg: 15 });
+}
+
+/** Push-up Set 1 saved with `first` at T+55s, Set 2 started T+130s and Done T+160s: step reps-pending on Set 2. */
+export async function pendingAfter(f: Fixture, first: Partial<SetDetailsInput>) {
+  const { workoutId, blockId, setId: set1Id } = await repsPendingOn(f);
+  await f.at(sec(55)).saveSet(set1Id, details(first));
+  const running = await f.at(sec(130)).startSet(blockId);
+  const set2Id = running.blocks[0]!.sets[1]!.id;
+  await f.at(sec(160)).doneSet(set2Id);
+  return { workoutId, blockId, set1Id, set2Id };
+}
+
 /** Pistol squat block opened T+10s, Set 1 started T+20s, Done T+50s, left 5 / right 6 saved T+55s: step resting. */
 export async function pistolResting(f: Fixture) {
   const { workoutId, blockId, setId } = await repsPendingOn(f, 'Pistol squat');

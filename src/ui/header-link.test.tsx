@@ -51,6 +51,7 @@ function stubStore(
       finish: unused,
     },
     equipment: { list: () => Promise.resolve([]), add: unused, update: unused, remove: unused },
+    tags: { list: () => Promise.resolve([]) },
     onVersionChange,
     close: () => undefined,
   };

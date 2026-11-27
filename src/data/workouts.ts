@@ -22,7 +22,8 @@ import {
   type SetDetailsInput,
 } from '../workout/setDetails';
 import type { FitnessDb } from './db';
-import type { Exercise, ExerciseBlock, Workout, WorkoutSet } from './types';
+import { resolveTagLabels } from './tags';
+import type { EquipmentItem, Exercise, ExerciseBlock, Tag, Workout, WorkoutSet } from './types';
 
 export type WorkoutStateErrorCode =
   | 'workout-already-active'
@@ -55,6 +56,7 @@ export interface ActiveWorkout {
   step: WorkoutStep;
   autoCloseAt: number;
   sidesSuggestion?: { left: number; right: number };
+  refs: { tags: Record<string, Tag>; equipmentItems: Record<string, EquipmentItem> };
 }
 
 export const RECENT_LIMIT = 5;
@@ -80,7 +82,14 @@ const latestFirst = (a: Workout, b: Workout) =>
 const isInt = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
 
 export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => number) {
-  const stores = [db.workouts, db.exerciseBlocks, db.sets, db.exercises];
+  const stores = [
+    db.workouts,
+    db.exerciseBlocks,
+    db.sets,
+    db.exercises,
+    db.tags,
+    db.equipmentItems,
+  ];
 
   async function openWorkouts(): Promise<Workout[]> {
     const all = await db.workouts.toArray();
@@ -142,6 +151,21 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
     return undefined;
   }
 
+  async function loadRefs(blocks: ActiveBlock[]): Promise<ActiveWorkout['refs']> {
+    const sets = blocks.flatMap((b) => b.sets);
+    const tagIds = [...new Set(sets.flatMap((s) => s.tagIds))];
+    const itemIds = [
+      ...new Set(sets.flatMap((s) => (s.load?.equipmentItemId ? [s.load.equipmentItemId] : []))),
+    ];
+    const [tags, items] = await Promise.all([
+      db.tags.bulkGet(tagIds),
+      db.equipmentItems.bulkGet(itemIds),
+    ]);
+    const byId = <R extends { id: string }>(list: (R | undefined)[]) =>
+      Object.fromEntries(list.flatMap((r) => (r ? [[r.id, r] as const] : [])));
+    return { tags: byId(tags), equipmentItems: byId(items) };
+  }
+
   async function snapshot(workout: Workout): Promise<ActiveWorkout> {
     const records = await loadRecords(workout);
     const derived = deriveStep(records);
@@ -157,7 +181,9 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
         sets: records.sets.filter((s) => s.blockId === block.id && isLive(s)).sort(byOrder),
       });
     }
-    if (derived.kind !== 'reps-pending') return { workout, blocks, step: derived, autoCloseAt };
+    const refs = await loadRefs(blocks);
+    if (derived.kind !== 'reps-pending')
+      return { workout, blocks, step: derived, autoCloseAt, refs };
     const stepBlock = blocks.find((b) => b.block.id === derived.blockId)!;
     const first = await lastWorkoutFirstSet(stepBlock.block.exerciseId, workout.id);
     const repsSuggestion = pickRepsSuggestion(stepBlock.sets, derived.setId, first);
@@ -173,6 +199,7 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       blocks,
       step: { ...derived, repsSuggestion },
       autoCloseAt,
+      refs,
       ...(unilateralPending ? { sidesSuggestion } : {}),
     };
   }
@@ -226,6 +253,12 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
     );
     const valid = exercise ? validateSetDetails(exercise, input) : 'invalid-value';
     if (valid === 'invalid-value') throw new WorkoutStateError('invalid-value');
+    const itemId = valid.load?.equipmentItemId;
+    if (itemId) {
+      const item = await db.equipmentItems.get(itemId);
+      if (!item || item.deletedAt !== null) throw new WorkoutStateError('equipment-not-found');
+    }
+    const tagIds = await resolveTagLabels(db, valid.labels, t);
     await db.sets.update(setId, {
       reps: valid.reps,
       repsLeft: valid.repsLeft,
@@ -233,7 +266,7 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       extras: valid.extras,
       rir: valid.rir,
       load: valid.load,
-      tagIds: [],
+      tagIds,
       note: valid.note,
       updatedAt: t,
     });

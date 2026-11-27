@@ -38,6 +38,7 @@ function stubStore(overrides: {
       update: rejectUnused,
       remove: rejectUnused,
     },
+    tags: { list: () => Promise.resolve([]) },
     onVersionChange: () => () => undefined,
     close: () => undefined,
   };

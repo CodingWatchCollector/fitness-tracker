@@ -29,7 +29,7 @@ const summary = (name: string) => screen.getByText(name, { selector: 'summary' }
 const summaryValue = (name: string) => summary(name).querySelector('.summary-value');
 
 describe('Set details form', () => {
-  it('shows the timer before Reps, the RIR row and closed disclosures without Load or Tags', async () => {
+  it('shows the timer before Reps, the RIR row and closed disclosures including Load and Tags', async () => {
     const f = await setup();
     await repsPendingOn(f);
     renderApp(f.store, f.clock, '/workout');
@@ -45,8 +45,8 @@ describe('Set details form', () => {
     for (const b of buttons) expect(b).toHaveAttribute('aria-pressed', 'false');
     expect(summary(D.extras.summary).closest('details')).not.toHaveAttribute('open');
     expect(summary(D.note).closest('details')).not.toHaveAttribute('open');
-    expect(screen.queryByText('Load')).toBeNull();
-    expect(screen.queryByText('Tags')).toBeNull();
+    expect(summary(D.load.summary).closest('details')).not.toHaveAttribute('open');
+    expect(summary(D.tags.summary).closest('details')).not.toHaveAttribute('open');
   });
 
   it('toggles RIR buttons so that one is pressed at most', async () => {
