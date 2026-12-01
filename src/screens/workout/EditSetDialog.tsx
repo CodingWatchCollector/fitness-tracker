@@ -53,6 +53,7 @@ function DialogBody({
   const keepRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const previous = useRef<View | null>(null);
+  const mounted = useRef(false);
 
   useEffect(() => {
     if (view === 'confirm') keepRef.current?.focus();
@@ -60,6 +61,13 @@ function DialogBody({
     else deleteRef.current?.focus();
     previous.current = view;
   }, [view]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const name = block.exercise.name;
   const alert = failed && <p role="alert">{strings.workout.actionFailed}</p>;
@@ -109,6 +117,7 @@ function DialogBody({
         onSave={(details) => {
           setFailed(false);
           onSave(details).then((result) => {
+            if (!mounted.current) return;
             if (result.ok) onClose();
             else setFailed(true);
           });
