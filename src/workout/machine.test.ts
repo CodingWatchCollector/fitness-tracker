@@ -10,6 +10,7 @@ import {
   lastActivity,
   pickRepsSuggestion,
   planClose,
+  planDeleteSet,
   restView,
   type Intent,
   type WorkoutRecords,
@@ -293,5 +294,88 @@ describe('time math', () => {
     expect(restView(T, 90, s(90))).toEqual({ phase: 'overtime', seconds: 0 });
     expect(restView(T, 90, s(95))).toEqual({ phase: 'overtime', seconds: 5 });
     expect(restView(T, 0, T)).toEqual({ phase: 'overtime', seconds: 0 });
+  });
+});
+
+describe('planDeleteSet', () => {
+  const set1 = set('s1', 'b1', 1, { endedAt: s(50), reps: 12, restEndedAt: s(130) });
+  const set2 = set('s2', 'b1', 2, {
+    startedAt: s(130),
+    endedAt: s(160),
+    reps: 11,
+    restEndedAt: s(250),
+  });
+  const set3 = set('s3', 'b1', 3, { startedAt: s(250), endedAt: s(280), reps: 10 });
+  const now = s(300);
+  const gone = { deletedAt: now, updatedAt: now };
+
+  it('relinks the previous Set to the next Set start when a middle Set is deleted', () => {
+    const plan = planDeleteSet(rec([open], [set1, set2, set3]), 's2', now);
+    expect(plan.blocks).toEqual([]);
+    expect(plan.sets).toEqual([
+      { id: 's2', changes: gone },
+      { id: 's1', changes: { restEndedAt: s(250), updatedAt: now } },
+    ]);
+  });
+
+  it('reopens the rest of the previous Set when the last Set of an open block is deleted', () => {
+    const plan = planDeleteSet(rec([open], [set1, { ...set2, restEndedAt: null }]), 's2', now);
+    expect(plan.sets).toEqual([
+      { id: 's2', changes: gone },
+      { id: 's1', changes: { restEndedAt: null, updatedAt: now } },
+    ]);
+    expect(plan.blocks).toEqual([]);
+  });
+
+  it('gives the previous Set the block end when the last Set of an ended block is deleted', () => {
+    const ended = block('b1', 1, { startedAt: s(20), endedAt: s(200) });
+    const plan = planDeleteSet(rec([ended], [set1, { ...set2, restEndedAt: s(200) }]), 's2', now);
+    expect(plan.sets).toEqual([
+      { id: 's2', changes: gone },
+      { id: 's1', changes: { restEndedAt: s(200), updatedAt: now } },
+    ]);
+    expect(plan.blocks).toEqual([]);
+  });
+
+  it('patches only the Set when the first of several is deleted', () => {
+    const plan = planDeleteSet(rec([open], [set1, set2, set3]), 's1', now);
+    expect(plan).toEqual({ blocks: [], sets: [{ id: 's1', changes: gone }] });
+  });
+
+  it('keeps the previous Set rest chain when the next Set is still running', () => {
+    const running = set('s2', 'b1', 2, { startedAt: s(130) });
+    const plan = planDeleteSet(rec([open], [set1, running]), 's1', s(140));
+    expect(plan.sets).toEqual([{ id: 's1', changes: { deletedAt: s(140), updatedAt: s(140) } }]);
+  });
+
+  it('relinks to a reps-pending next Set', () => {
+    const pending = set('s3', 'b1', 3, { startedAt: s(250), endedAt: s(280) });
+    const plan = planDeleteSet(rec([open], [set1, set2, pending]), 's2', s(282));
+    expect(plan.sets).toEqual([
+      { id: 's2', changes: { deletedAt: s(282), updatedAt: s(282) } },
+      { id: 's1', changes: { restEndedAt: s(250), updatedAt: s(282) } },
+    ]);
+  });
+
+  it('soft-deletes an ended block left without live Sets', () => {
+    const ended = block('b1', 1, { startedAt: s(20), endedAt: s(70) });
+    const plan = planDeleteSet(rec([ended], [{ ...set1, restEndedAt: s(70) }]), 's1', s(80));
+    expect(plan.sets).toEqual([{ id: 's1', changes: { deletedAt: s(80), updatedAt: s(80) } }]);
+    expect(plan.blocks).toEqual([{ id: 'b1', changes: { deletedAt: s(80), updatedAt: s(80) } }]);
+  });
+
+  it('leaves an open block without live Sets open', () => {
+    const plan = planDeleteSet(rec([open], [{ ...set1, restEndedAt: null }]), 's1', s(70));
+    expect(plan.blocks).toEqual([]);
+    expect(plan.sets).toEqual([{ id: 's1', changes: { deletedAt: s(70), updatedAt: s(70) } }]);
+  });
+
+  it('ignores soft-deleted neighbours', () => {
+    const dead = set('sx', 'b1', 2, { deletedAt: s(60), startedAt: s(60) });
+    const plan = planDeleteSet(rec([open], [set1, dead, set3]), 's3', now);
+    expect(plan.sets).toEqual([
+      { id: 's3', changes: gone },
+      { id: 's1', changes: { restEndedAt: null, updatedAt: now } },
+    ]);
   });
 });

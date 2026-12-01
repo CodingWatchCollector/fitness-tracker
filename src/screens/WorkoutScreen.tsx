@@ -154,7 +154,7 @@ export function WorkoutScreen() {
       </div>
       {failed && <p role="alert">{strings.workout.actionFailed}</p>}
       {stepPanel(active, pending, run, edit)}
-      <SetLog active={active} />
+      <SetLog active={active} run={run} edit={edit} pending={pending} />
       <WorkoutNote
         note={active.workout.note}
         onSave={(text) => edit('note', (s) => s.workouts.setNote(text))}

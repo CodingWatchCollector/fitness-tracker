@@ -506,6 +506,26 @@ a {
   gap: 2px;
 }
 
+.set-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.set-row:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
 .set-detail,
 .set-note {
   margin: 0;

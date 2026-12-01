@@ -128,3 +128,11 @@ describe('strings', () => {
     expect(strings.details.unavailable).toBe('Could not load. You can still save the Set.');
   });
 });
+
+describe('edit Set strings', () => {
+  it('formats the row, title and confirmation texts', () => {
+    expect(strings.setLog.edit(2, 'Push-up')).toBe('Edit Set 2 of Push-up');
+    expect(strings.editSet.title(2, 'Push-up')).toBe('Set 2 of Push-up');
+    expect(strings.editSet.confirmTitle(2, 'Push-up')).toBe('Delete Set 2 of Push-up?');
+  });
+});

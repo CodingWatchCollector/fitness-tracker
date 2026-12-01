@@ -37,6 +37,29 @@ async function logSet(page: Page) {
   await button(page, strings.workout.save).click();
 }
 
+async function readStore(page: Page, store: string): Promise<unknown[]> {
+  return page.evaluate(
+    (name) =>
+      new Promise<unknown[]>((resolve, reject) => {
+        const open = indexedDB.open('fitness-tracker');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction(name, 'readonly').objectStore(name).getAll();
+          req.onerror = () => {
+            db.close();
+            reject(req.error);
+          };
+          req.onsuccess = () => {
+            db.close();
+            resolve(req.result);
+          };
+        };
+      }),
+    store,
+  );
+}
+
 test('AC-12 runs two Sets, resumes after a reload, ends the block and finishes', async ({
   page,
 }) => {
@@ -555,5 +578,100 @@ test('AC-19 logs an Equipment item Load and a Tag for a Pistol squat Set and kee
 
   await page.reload();
   await expectLog();
+  await expect(page.getByRole('timer', { name: strings.workout.restTimer })).toBeVisible();
+});
+
+async function logTwoPushUpSets(page: Page) {
+  await startWorkoutWithPushUp(page);
+  await logSet(page);
+  await expect(page.getByText('Set 1: 10 reps', { exact: true })).toBeVisible();
+  await logSet(page);
+  await expect(page.getByText('Set 2: 10 reps', { exact: true })).toBeVisible();
+}
+
+test('AC-25 opens the edit dialog as a modal with focus on Cancel and closes it with Escape', async ({
+  page,
+}) => {
+  await logTwoPushUpSets(page);
+
+  const row = button(page, 'Edit Set 1 of Push-up');
+  await expect(row).toBeVisible();
+  await row.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Set 1 of Push-up', exact: true });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.matches(':modal'))).toBe(true);
+  await expect(page.locator('dialog:modal')).toHaveCount(1);
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+
+  await button(page, strings.workout.start).click({ force: true });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('timer', { name: strings.workout.setTimer })).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(row).toBeFocused();
+});
+
+test('AC-25 closes the delete confirmation with Escape and keeps the Set', async ({ page }) => {
+  await logTwoPushUpSets(page);
+
+  const row = button(page, 'Edit Set 2 of Push-up');
+  await expect(row).toBeVisible();
+  await row.click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Delete Set', exact: true }).click();
+  await expect(dialog.getByText('Delete Set 2 of Push-up?', { exact: true })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await expect(page.getByText('Set 2: 10 reps', { exact: true })).toBeVisible();
+});
+
+test('AC-25 edits and deletes logged Sets in a modal dialog and keeps the result after a reload', async ({
+  page,
+}) => {
+  await logTwoPushUpSets(page);
+
+  const edit1 = button(page, 'Edit Set 1 of Push-up');
+  await expect(edit1).toBeVisible();
+  await edit1.click();
+  const dialog1 = page.getByRole('dialog', { name: 'Set 1 of Push-up', exact: true });
+  await expect(dialog1).toBeVisible();
+  await dialog1
+    .getByRole('group', { name: 'RIR' })
+    .getByRole('button', { name: '0', exact: true })
+    .click();
+  await dialog1.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(edit1).toBeFocused();
+
+  const edit2 = button(page, 'Edit Set 2 of Push-up');
+  await edit2.click();
+  const dialog2 = page.locator('dialog[open]');
+  await dialog2.getByRole('button', { name: 'Delete Set', exact: true }).click();
+  await expect(dialog2.getByText('Delete Set 2 of Push-up?', { exact: true })).toBeVisible();
+  await dialog2.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  await expect
+    .poll(async () => {
+      const sets = (await readStore(page, 'sets')) as {
+        deletedAt: number | null;
+        rir: number | null;
+      }[];
+      const live = sets.filter((s) => s.deletedAt === null);
+      return live.length === 1 && live[0]!.rir === 0;
+    })
+    .toBe(true);
+
+  await page.reload();
+  const log = page.getByRole('region', { name: 'Sets', exact: true });
+  await expect(log.getByText('Set 1: 10 reps', { exact: true })).toBeVisible();
+  await expect(log.getByText('RIR 0', { exact: true })).toBeVisible();
+  await expect(log.getByText(/^Set \d+: \d+ reps?$/)).toHaveCount(1);
+  await expect(log.getByText('Set 2: 10 reps', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('timer', { name: strings.workout.restTimer })).toBeVisible();
 });

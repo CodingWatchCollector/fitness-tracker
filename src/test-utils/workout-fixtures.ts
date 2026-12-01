@@ -171,6 +171,36 @@ export async function secondSet(f: Fixture, blockId: string, stop: 'running' | '
   return setId;
 }
 
+/** Set 3 started T+250s, Done T+280s, saved T+285s with Reps 10. */
+export async function thirdSet(f: Fixture, blockId: string, stop: 'running' | 'done' | 'saved') {
+  const running = await f.at(sec(250)).startSet(blockId);
+  const setId = running.blocks[0]!.sets[2]!.id;
+  if (stop === 'running') return setId;
+  await f.at(sec(280)).doneSet(setId);
+  if (stop === 'done') return setId;
+  await f.at(sec(285)).saveReps(setId, 10);
+  return setId;
+}
+
+/** baseResting, then the block ended at T+70s: step picking. */
+export async function endedPushUp(f: Fixture) {
+  const base = await baseResting(f);
+  await f.at(sec(70)).endBlock(base.blockId);
+  return base;
+}
+
+/** Push-up Set 1 saved with a Red band Load at T+55s, the item removed at T+60s: step resting. */
+export async function removedRedBandSet(f: Fixture) {
+  const red = await addRedBand(f);
+  const { workoutId, blockId, setId } = await repsPendingOn(f);
+  await f
+    .at(sec(55))
+    .saveSet(setId, details({ load: { kg: null, equipmentItemId: red.id, direction: 'harder' } }));
+  f.clock.set(sec(60));
+  await f.store.equipment.remove(red.id);
+  return { workoutId, blockId, setId, redId: red.id };
+}
+
 export async function assertClosed(name: string, workoutId: string) {
   const workout = (await rawStore<Workout>(name, 'workouts').get(workoutId))!;
   const blocks = (await rawStore<ExerciseBlock>(name, 'exerciseBlocks').getAll()).filter(

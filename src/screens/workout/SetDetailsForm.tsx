@@ -8,10 +8,12 @@ import {
   labelKey,
   normalizeLabel,
   type EquipmentItem,
+  type Exercise,
   type ExtraKind,
   type LoadDirection,
   type Rir,
   type Tag,
+  type WorkoutSet,
 } from '../../data';
 import { useDataStore } from '../../app/DataStoreContext';
 import { useStoreQuery } from '../../app/useStoreQuery';
@@ -69,21 +71,54 @@ function RepsStepper({
   );
 }
 
-export function SetDetailsForm({
-  active,
-  block,
-  setId,
-  busy,
-  suggestion,
-  onSave,
-}: {
+function editLoad(load: WorkoutSet['load'], refs: ActiveWorkout['refs']): SetDetailsInput['load'] {
+  if (!load) return null;
+  if (load.kg !== null) return { kg: load.kg, equipmentItemId: null, direction: load.direction };
+  const item =
+    load.equipmentItemId === null ? undefined : refs.equipmentItems[load.equipmentItemId];
+  return item ? { kg: null, equipmentItemId: item.id, direction: load.direction } : null;
+}
+
+export function editPrefill(
+  set: WorkoutSet,
+  exercise: Exercise,
+  refs: ActiveWorkout['refs'],
+): SetDetailsInput {
+  const sides = exercise.unilateral
+    ? { repsLeft: set.repsLeft ?? set.reps, repsRight: set.repsRight ?? set.reps }
+    : { repsLeft: null, repsRight: null };
+  return {
+    reps: exercise.unilateral ? null : set.reps,
+    ...sides,
+    extras: set.extras,
+    rir: set.rir,
+    load: editLoad(set.load, refs),
+    tagLabels: set.tagIds.flatMap((id) => {
+      const tag = refs.tags[id];
+      return tag ? [tag.label] : [];
+    }),
+    note: set.note,
+  };
+}
+
+type FormProps = {
   active: ActiveWorkout;
   block: ActiveBlock;
+  onSave(details: SetDetailsInput): void;
+};
+type CreateProps = FormProps & {
+  mode?: 'create';
   setId: string;
   busy: boolean;
   suggestion: number;
-  onSave(details: SetDetailsInput): void;
-}) {
+};
+type EditProps = FormProps & { mode: 'edit'; set: WorkoutSet; formId: string };
+
+const itemName = (item: EquipmentItem) =>
+  item.deletedAt === null ? item.name : strings.equipment.deleted(item.name);
+
+export function SetDetailsForm(props: CreateProps | EditProps) {
+  const { active, block, onSave } = props;
   const { store } = useDataStore();
   const equipment = useStoreQuery(() => store.equipment.list(), [store]);
   const tagList = useStoreQuery(() => store.tags.list(), [store]);
@@ -91,14 +126,16 @@ export function SetDetailsForm({
   const itemSelectId = useId();
   const tagInputId = useId();
   const [prefill] = useState(() =>
-    detailsPrefill(
-      block.exercise,
-      block.sets,
-      setId,
-      suggestion,
-      active.sidesSuggestion,
-      active.refs,
-    ),
+    props.mode === 'edit'
+      ? editPrefill(props.set, block.exercise, active.refs)
+      : detailsPrefill(
+          block.exercise,
+          block.sets,
+          props.setId,
+          props.suggestion,
+          active.sidesSuggestion,
+          active.refs,
+        ),
   );
   const [reps, setReps] = useState(prefill.reps ?? 0);
   const [left, setLeft] = useState(prefill.repsLeft ?? 0);
@@ -109,6 +146,7 @@ export function SetDetailsForm({
     'partials': 0,
     'assisted reps': 0,
     'hold': 0,
+    ...Object.fromEntries(prefill.extras.map((e) => [e.kind, e.amount])),
   });
   const [note, setNote] = useState(prefill.note);
   const [loadKind, setLoadKind] = useState<LoadKind>(
@@ -121,7 +159,7 @@ export function SetDetailsForm({
     prefill.load?.equipmentItemId ?? null,
   );
   const [loadInvalid, setLoadInvalid] = useState(false);
-  const [chips, setChips] = useState<string[]>([]);
+  const [chips, setChips] = useState<string[]>(prefill.tagLabels);
   const [tagText, setTagText] = useState('');
 
   const unilateral = block.exercise.unilateral;
@@ -155,7 +193,7 @@ export function SetDetailsForm({
     loadKind === 'kg' && kgValid
       ? strings.details.load.line.kg[direction](kg)
       : loadKind === 'item' && selectedItem
-        ? strings.details.load.line.item[direction](selectedItem.name)
+        ? strings.details.load.line.item[direction](itemName(selectedItem))
         : null;
 
   const liveTags: Tag[] = tagList.kind === 'ready' ? tagList.value : [];
@@ -202,8 +240,8 @@ export function SetDetailsForm({
     });
   };
 
-  return (
-    <div className="set-details">
+  const body = (
+    <>
       {unilateral ? (
         <>
           <RepsStepper
@@ -319,7 +357,7 @@ export function SetDetailsForm({
               >
                 {itemOptions.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name}
+                    {itemName(item)}
                   </option>
                 ))}
               </select>
@@ -411,7 +449,26 @@ export function SetDetailsForm({
         />
       </details>
       {loadInvalid && <p role="alert">{strings.details.load.invalid}</p>}
-      <Button type="button" className="button primary" disabled={busy} onClick={save}>
+    </>
+  );
+  if (props.mode === 'edit') {
+    return (
+      <form
+        id={props.formId}
+        className="set-details"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        {body}
+      </form>
+    );
+  }
+  return (
+    <div className="set-details">
+      {body}
+      <Button type="button" className="button primary" disabled={props.busy} onClick={save}>
         {strings.workout.save}
       </Button>
     </div>

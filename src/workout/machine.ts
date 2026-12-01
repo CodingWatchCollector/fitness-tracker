@@ -33,11 +33,11 @@ export type Intent =
   | { kind: 'saveReps'; setId: string }
   | { kind: 'endBlock'; blockId: string };
 
-export interface ClosePlan {
-  workout: { id: string; changes: Partial<Workout> };
+export interface SetPatchPlan {
   blocks: { id: string; changes: Partial<ExerciseBlock> }[];
   sets: { id: string; changes: Partial<WorkoutSet> }[];
 }
+export type ClosePlan = SetPatchPlan & { workout: { id: string; changes: Partial<Workout> } };
 
 export function isSetSaved(set: WorkoutSet): boolean {
   return set.reps !== null;
@@ -204,6 +204,25 @@ export function planClose(r: WorkoutRecords, mode: 'finish' | 'auto', now: numbe
     blocks: [...blockPatches].map(([id, changes]) => ({ id, changes })),
     sets: [...setPatches].map(([id, changes]) => ({ id, changes })),
   };
+}
+
+export function planDeleteSet(r: WorkoutRecords, setId: string, now: number): SetPatchPlan {
+  const target = r.sets.find((s) => s.id === setId)!;
+  const block = r.blocks.find((b) => b.id === target.blockId)!;
+  const live = liveSetsOf(r.sets, block.id);
+  const index = live.findIndex((s) => s.id === setId);
+  const previous = live[index - 1];
+  const next = live[index + 1];
+  const sets: SetPatchPlan['sets'] = [{ id: setId, changes: { deletedAt: now, updatedAt: now } }];
+  if (previous) {
+    const restEndedAt = next ? next.startedAt : block.endedAt;
+    sets.push({ id: previous.id, changes: { restEndedAt, updatedAt: now } });
+  }
+  const blocks: SetPatchPlan['blocks'] =
+    live.length === 1 && block.endedAt !== null
+      ? [{ id: block.id, changes: { deletedAt: now, updatedAt: now } }]
+      : [];
+  return { blocks, sets };
 }
 
 export function pickRepsSuggestion(

@@ -11,7 +11,9 @@ import {
   lastActivity,
   pickRepsSuggestion,
   planClose,
+  planDeleteSet,
   type ClosePlan,
+  type SetPatchPlan,
   type Intent,
   type WorkoutRecords,
   type WorkoutStep,
@@ -33,7 +35,8 @@ export type WorkoutStateErrorCode =
   | 'exercise-not-rep-based'
   | 'invalid-value'
   | 'equipment-not-found'
-  | 'duplicate-name';
+  | 'duplicate-name'
+  | 'set-not-found';
 
 export class WorkoutStateError extends Error {
   readonly code: WorkoutStateErrorCode;
@@ -71,6 +74,8 @@ export interface WorkoutsApi {
   doneSet(setId: string): Promise<ActiveWorkout>;
   saveReps(setId: string, reps: number): Promise<ActiveWorkout>;
   saveSet(setId: string, details: SetDetailsInput): Promise<ActiveWorkout>;
+  editSet(setId: string, details: SetDetailsInput): Promise<ActiveWorkout>;
+  deleteSet(setId: string): Promise<ActiveWorkout>;
   endBlock(blockId: string): Promise<ActiveWorkout>;
   setNote(note: string): Promise<ActiveWorkout>;
   finish(): Promise<null>;
@@ -109,10 +114,14 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
     return { workout, blocks, sets };
   }
 
-  async function applyPlan(plan: ClosePlan): Promise<void> {
-    await db.workouts.update(plan.workout.id, plan.workout.changes);
+  async function applyPatches(plan: SetPatchPlan): Promise<void> {
     for (const b of plan.blocks) await db.exerciseBlocks.update(b.id, b.changes);
     for (const s of plan.sets) await db.sets.update(s.id, s.changes);
+  }
+
+  async function applyPlan(plan: ClosePlan): Promise<void> {
+    await db.workouts.update(plan.workout.id, plan.workout.changes);
+    await applyPatches(plan);
   }
 
   async function closeIfStale(): Promise<void> {
@@ -231,6 +240,12 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
   const blockOf = (records: WorkoutRecords, id: string) => records.blocks.find((b) => b.id === id)!;
   const setOf = (records: WorkoutRecords, id: string) => records.sets.find((s) => s.id === id)!;
 
+  function liveSetOf(records: WorkoutRecords, id: string): WorkoutSet {
+    const set = records.sets.find((s) => s.id === id);
+    if (!set || !isLive(set)) throw new WorkoutStateError('set-not-found');
+    return set;
+  }
+
   const repsOnly = (reps: number): SetDetailsInput => ({
     reps,
     repsLeft: null,
@@ -247,6 +262,7 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
     setId: string,
     input: SetDetailsInput,
     t: number,
+    keepItemId: string | null = null,
   ): Promise<void> {
     const exercise = await db.exercises.get(
       blockOf(records, setOf(records, setId).blockId).exerciseId,
@@ -256,7 +272,8 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
     const itemId = valid.load?.equipmentItemId;
     if (itemId) {
       const item = await db.equipmentItems.get(itemId);
-      if (!item || item.deletedAt !== null) throw new WorkoutStateError('equipment-not-found');
+      if (!item || (item.deletedAt !== null && itemId !== keepItemId))
+        throw new WorkoutStateError('equipment-not-found');
     }
     const tagIds = await resolveTagLabels(db, valid.labels, t);
     await db.sets.update(setId, {
@@ -398,6 +415,20 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       mutate(async ({ records, step, t }) => {
         guard(step, { kind: 'saveReps', setId });
         await writeDetails(records, setId, input, t);
+      }),
+
+    editSet: (setId, input) =>
+      mutate(async ({ records, t }) => {
+        const set = liveSetOf(records, setId);
+        if (!isSetSaved(set)) throw new WorkoutStateError('invalid-transition');
+        await writeDetails(records, setId, input, t, set.load?.equipmentItemId ?? null);
+      }),
+
+    deleteSet: (setId) =>
+      mutate(async ({ records, t }) => {
+        if (!isSetSaved(liveSetOf(records, setId)))
+          throw new WorkoutStateError('invalid-transition');
+        await applyPatches(planDeleteSet(records, setId, t));
       }),
 
     endBlock: (blockId) =>
