@@ -98,7 +98,7 @@ describe('the Set loop', () => {
       blockId: block.id,
       order: 1,
       startedAt: sec(20),
-      leadInSec: 0,
+      leadInSec: 3,
       endedAt: null,
       endOffsetSec: 0,
       timeUnderLoadSec: null,
@@ -120,6 +120,7 @@ describe('the Set loop', () => {
       blockId: block.id,
       setId: set1.id,
       startedAt: sec(20),
+      leadInEndsAt: sec(23),
     });
 
     const done = await f.at(sec(50)).doneSet(set1.id);

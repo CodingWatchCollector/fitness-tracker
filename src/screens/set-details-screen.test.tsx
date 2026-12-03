@@ -297,7 +297,9 @@ describe('Sets log', () => {
     expect(screen.getAllByText(/^Set \d+: /)).toHaveLength(3);
     expect(within(log).getAllByRole('listitem')).toHaveLength(3);
     const second = within(log).getByText('Set 2: 1 rep').closest('li')!;
-    expect(second.querySelectorAll('span')).toHaveLength(1);
+    const spans = second.querySelectorAll('span');
+    expect(spans).toHaveLength(2);
+    expect(spans[1]!.textContent).toBe('27 s under load');
   }
 
   it('lists every saved Set with its details and shows the lines once', async () => {

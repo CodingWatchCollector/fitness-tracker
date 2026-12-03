@@ -78,7 +78,7 @@ describe('restInputOf', () => {
     const steps: WorkoutStep[] = [
       { kind: 'picking' },
       { kind: 'ready', blockId: 'b1' },
-      { kind: 'set-running', blockId: 'b1', setId: 's1', startedAt: T },
+      { kind: 'set-running', blockId: 'b1', setId: 's1', startedAt: T, leadInEndsAt: T },
     ];
     for (const step of steps) expect(restInputOf(step)).toBeNull();
   });

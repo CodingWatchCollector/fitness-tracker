@@ -156,7 +156,7 @@ describe('planned rest field edit', () => {
     expect(startSet).not.toHaveBeenCalled();
 
     g.release(0);
-    expect(await screen.findByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: W.leadIn })).toBeInTheDocument();
     expect(log).toEqual(['setPlannedRest', 'startSet']);
     expect(startSet).toHaveBeenCalledTimes(1);
     const live = (await f.dump()).sets.filter((s) => s.blockId === blockId && s.deletedAt === null);
@@ -243,7 +243,7 @@ describe('failed planned rest write', () => {
     expect(screen.getByRole('alert').textContent).toBe(W.actionFailed);
 
     await act(async () => gate.resolve());
-    expect(await screen.findByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: W.leadIn })).toBeInTheDocument();
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
   });
 });
@@ -299,7 +299,7 @@ describe('Workout Note save', () => {
     expect(button(N.save)).toHaveAttribute('aria-disabled', 'true');
 
     await act(async () => gate.resolve());
-    expect(await screen.findByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: W.leadIn })).toBeInTheDocument();
     const status = await screen.findByText(N.saved);
     expect(status.tagName).toBe('P');
     expect(status).toHaveAttribute('role', 'status');

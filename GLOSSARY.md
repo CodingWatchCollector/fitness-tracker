@@ -65,8 +65,12 @@ _Avoid_: Bonus reps, add-on
 The countdown between starting a Set and its timer actually running, to get into position. Applies to both rep-based and time-based Sets.
 _Avoid_: Delay, prep time
 
+**End offset**:
+Seconds taken off the end of a Set's timing to leave out getting out of position. Set per Exercise.
+_Avoid_: Tail, cooldown
+
 **Time under load**:
-How long a Set's effort actually lasted, from the end of its Lead-in to the end of the Set.
+How long a Set's effort actually lasted, from the end of its Lead-in to the end of the Set, less the End offset.
 _Avoid_: Duration, set time, TUT
 
 **Target time**:

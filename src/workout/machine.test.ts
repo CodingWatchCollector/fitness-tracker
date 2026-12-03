@@ -134,6 +134,7 @@ describe('deriveStep', () => {
       blockId: 'b1',
       setId: 's1',
       startedAt: s(20),
+      leadInEndsAt: s(20),
     });
     expect(deriveStep(rec([open], [saved1]))).toEqual({
       kind: 'resting',
@@ -149,7 +150,7 @@ describe('guardIntent', () => {
   const steps: WorkoutStep[] = [
     { kind: 'picking' },
     { kind: 'ready', blockId: 'b' },
-    { kind: 'set-running', blockId: 'b', setId: 's', startedAt: 0 },
+    { kind: 'set-running', blockId: 'b', setId: 's', startedAt: 0, leadInEndsAt: 0 },
     {
       kind: 'reps-pending',
       blockId: 'b',

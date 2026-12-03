@@ -2,9 +2,14 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { useClock } from './clock';
 import {
+  ALERT_LATE_MS,
   FLASH_MS,
+  leadInAlertDue,
+  leadInMarkAt,
   restAlertDue,
   restStage,
+  type LeadInInput,
+  type LeadInMark,
   type RestInput,
   type RestStage,
 } from '../workout/restAlerts';
@@ -13,6 +18,8 @@ export interface Alerts {
   unlock(): void;
   restWarning(): void;
   restEnd(): void;
+  leadInTick(): void;
+  leadInEnd(): void;
 }
 
 export const BEEP_HZ = 880;
@@ -81,6 +88,12 @@ export function createBrowserAlerts(env: () => AlertsEnv): Alerts {
       } catch {
         // vibration is best effort
       }
+      tone(BEEP_LONG_MS);
+    },
+    leadInTick() {
+      tone(BEEP_SHORT_MS);
+    },
+    leadInEnd() {
       tone(BEEP_LONG_MS);
     },
   };
@@ -153,4 +166,31 @@ export function useRestAlerts(rest: RestInput | null): { flashing: boolean } {
   }, [flashing, clock]);
 
   return { flashing };
+}
+
+export function useLeadInAlerts(input: LeadInInput | null): void {
+  const clock = useClock();
+  const alerts = useAlerts();
+  const setId = input?.setId ?? null;
+  const startedAt = input?.startedAt ?? null;
+  const leadInEndsAt = input?.leadInEndsAt ?? null;
+
+  useEffect(() => {
+    if (setId === null || startedAt === null || leadInEndsAt === null) return;
+    // a mark reached up to ALERT_LATE_MS before mount still plays, so the "3" beep is not lost at Start
+    let previous: LeadInMark = leadInMarkAt(
+      startedAt,
+      leadInEndsAt,
+      clock.now() - ALERT_LATE_MS - 1,
+    );
+    return clock.subscribe(() => {
+      if (document.visibilityState !== 'visible') return;
+      const due = leadInAlertDue(previous, startedAt, leadInEndsAt, clock.now());
+      if (!due) return;
+      previous = due.mark;
+      if (!due.audible) return;
+      if (due.kind === 'end') alerts.leadInEnd();
+      else alerts.leadInTick();
+    });
+  }, [setId, startedAt, leadInEndsAt, clock, alerts]);
 }

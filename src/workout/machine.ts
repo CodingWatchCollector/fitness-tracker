@@ -14,7 +14,7 @@ export interface WorkoutRecords {
 export type WorkoutStep =
   | { kind: 'picking' }
   | { kind: 'ready'; blockId: string }
-  | { kind: 'set-running'; blockId: string; setId: string; startedAt: number }
+  | { kind: 'set-running'; blockId: string; setId: string; startedAt: number; leadInEndsAt: number }
   | {
       kind: 'reps-pending';
       blockId: string;
@@ -65,6 +65,7 @@ export function deriveStep({ blocks, sets }: WorkoutRecords): WorkoutStep {
       blockId: block.id,
       setId: last.id,
       startedAt: last.startedAt ?? 0,
+      leadInEndsAt: leadInEndsAt(last),
     };
   }
   if (!isSetSaved(last)) {
@@ -238,6 +239,26 @@ export function pickRepsSuggestion(
   return lastWorkoutFirstSet?.reps ?? DEFAULT_REPS;
 }
 
+export function leadInEndsAt(set: Pick<WorkoutSet, 'startedAt' | 'leadInSec'>): number {
+  return (set.startedAt ?? 0) + set.leadInSec * 1000;
+}
+
+export function timeUnderLoadSec(
+  set: Pick<WorkoutSet, 'startedAt' | 'leadInSec' | 'endOffsetSec'>,
+  endedAt: number,
+): number {
+  return Math.max(0, Math.floor((endedAt - leadInEndsAt(set) - set.endOffsetSec * 1000) / 1000));
+}
+
+// Sets saved before the Lead-in existed have no stored value; their Lead-in and end offset were 0.
+export function loggedTimeUnderLoad(
+  set: Pick<WorkoutSet, 'startedAt' | 'endedAt' | 'timeUnderLoadSec'>,
+): number | null {
+  if (set.timeUnderLoadSec !== null) return set.timeUnderLoadSec;
+  if (set.startedAt === null || set.endedAt === null) return null;
+  return Math.max(0, Math.floor((set.endedAt - set.startedAt) / 1000));
+}
+
 export function elapsedSec(from: number, now: number): number {
   return Math.max(0, Math.floor((now - from) / 1000));
 }
@@ -251,4 +272,13 @@ export function restView(
   if (remaining > 0) return { phase: 'countdown', seconds: Math.ceil(remaining / 1000) };
   // + 0 turns -0 into 0
   return { phase: 'overtime', seconds: Math.floor(-remaining / 1000) + 0 };
+}
+
+export function setTimerView(
+  leadInEndsAt: number,
+  now: number,
+): { phase: 'lead-in' | 'running'; seconds: number } {
+  if (now < leadInEndsAt)
+    return { phase: 'lead-in', seconds: Math.ceil((leadInEndsAt - now) / 1000) };
+  return { phase: 'running', seconds: elapsedSec(leadInEndsAt, now) };
 }

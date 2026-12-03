@@ -131,6 +131,22 @@ describe('createBrowserAlerts', () => {
     expect(audio.log.oscillators).toHaveLength(3);
   });
 
+  it('plays the Lead-in tones without vibrating', () => {
+    const audio = fakeAudio();
+    const vibrate = vi.fn(() => true);
+    const alerts = createBrowserAlerts(() => ({ AudioContext: audio.Context, vibrate }));
+    alerts.unlock();
+
+    alerts.leadInTick();
+    expect(audio.log.oscillators).toHaveLength(1);
+    expect(audio.log.oscillators[0]!.stoppedAt).toBe(5.2);
+
+    alerts.leadInEnd();
+    expect(audio.log.oscillators).toHaveLength(2);
+    expect(audio.log.oscillators[1]!.stoppedAt).toBe(5.8);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
   it('survives a throwing AudioContext constructor', () => {
     const audio = fakeAudio({ throwOnConstruct: true });
     const alerts = createBrowserAlerts(() => ({ AudioContext: audio.Context }));

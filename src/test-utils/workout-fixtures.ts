@@ -114,6 +114,16 @@ export async function baseResting(f: Fixture) {
   return { workoutId: start.workout.id, blockId, setId };
 }
 
+/** Push-up block opened T+10s, Set 1 started T+20s: step set-running. `running` is the startSet result. */
+export async function pushUpRunning(f: Fixture) {
+  const start = await f.at(T).start();
+  const opened = await f.at(sec(10)).openBlock(f.id('Push-up'));
+  const blockId = opened.blocks[0]!.block.id;
+  const running = await f.at(sec(20)).startSet(blockId);
+  const setId = running.blocks[0]!.sets[0]!.id;
+  return { workoutId: start.workout.id, blockId, setId, running };
+}
+
 export function details(overrides: Partial<SetDetailsInput> = {}): SetDetailsInput {
   return {
     reps: 10,

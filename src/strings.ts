@@ -91,6 +91,8 @@ export const strings = {
   workout: {
     overallTimer: 'Workout time',
     setTimer: 'Set in progress',
+    leadIn: 'Lead-in',
+    timeUnderLoad: (sec: number) => `${sec} s under load`,
     restTimer: 'Rest time',
     restPhase: { countdown: 'Rest', overtime: 'Overtime' },
     overtime: (clock: string) => `+${clock}`,

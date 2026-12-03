@@ -207,9 +207,9 @@ describe('read ordering and failures', () => {
     expect(c.calls()).toBe(2);
 
     await user.click(screen.getByRole('button', { name: W.start }));
-    await screen.findByRole('timer', { name: W.setTimer });
+    await screen.findByRole('timer', { name: W.leadIn });
     await act(async () => late.resolve(ready));
-    expect(screen.getByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(screen.getByRole('timer', { name: W.leadIn })).toBeInTheDocument();
   });
 
   it('does not re-read while an intent is in flight, on visible or on the tick', async () => {

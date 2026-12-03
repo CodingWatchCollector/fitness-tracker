@@ -1,7 +1,7 @@
 import type { Alerts } from '../app/alerts';
 import type { WakeLockPort } from '../app/wakeLock';
 
-export type AlertCall = 'unlock' | 'restWarning' | 'restEnd';
+export type AlertCall = 'unlock' | 'restWarning' | 'restEnd' | 'leadInTick' | 'leadInEnd';
 
 export function recordingAlerts() {
   const calls: AlertCall[] = [];
@@ -14,6 +14,12 @@ export function recordingAlerts() {
     },
     restEnd: () => {
       calls.push('restEnd');
+    },
+    leadInTick: () => {
+      calls.push('leadInTick');
+    },
+    leadInEnd: () => {
+      calls.push('leadInEnd');
     },
   };
   return {

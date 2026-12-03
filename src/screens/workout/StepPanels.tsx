@@ -2,7 +2,7 @@ import { useNow } from '../../app/clock';
 import type { ActiveBlock, ActiveWorkout } from '../../data';
 import { strings } from '../../strings';
 import { Button } from '../../ui/Button';
-import { elapsedSec, restView } from '../../workout/machine';
+import { elapsedSec, restView, setTimerView } from '../../workout/machine';
 import type { SetDetailsInput } from '../../workout/setDetails';
 import { SetDetailsForm } from './SetDetailsForm';
 import { Stepper } from './Stepper';
@@ -19,11 +19,11 @@ export function OverallTimer({ startedAt }: { startedAt: number }) {
   );
 }
 
-function SetTimer({ startedAt }: { startedAt: number }) {
-  const now = useNow();
+function SetTimer({ phase, seconds }: { phase: 'lead-in' | 'running'; seconds: number }) {
+  const label = phase === 'lead-in' ? strings.workout.leadIn : strings.workout.setTimer;
   return (
-    <span role="timer" className="timer timer-large" aria-label={strings.workout.setTimer}>
-      {strings.clock(elapsedSec(startedAt, now))}
+    <span role="timer" className="timer timer-large" aria-label={label}>
+      {strings.clock(seconds)}
     </span>
   );
 }
@@ -97,19 +97,22 @@ export function SetRunningPanel({
   block,
   busy,
   setNumber,
-  startedAt,
+  leadInEndsAt,
   onDone,
-}: PanelProps & { setNumber: number; startedAt: number; onDone(): void }) {
+}: PanelProps & { setNumber: number; leadInEndsAt: number; onDone(): void }) {
+  const { phase, seconds } = setTimerView(leadInEndsAt, useNow());
   return (
     <section>
       <h2 id="step-heading" tabIndex={-1}>
         {block.exercise.name}
       </h2>
       <h3>{strings.workout.setHeading(setNumber)}</h3>
-      <SetTimer startedAt={startedAt} />
-      <Button type="button" className="button primary" disabled={busy} onClick={onDone}>
-        {strings.workout.done}
-      </Button>
+      <SetTimer phase={phase} seconds={seconds} />
+      {phase === 'running' && (
+        <Button type="button" className="button primary" disabled={busy} onClick={onDone}>
+          {strings.workout.done}
+        </Button>
+      )}
     </section>
   );
 }

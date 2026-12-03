@@ -12,6 +12,7 @@ import {
   pickRepsSuggestion,
   planClose,
   planDeleteSet,
+  timeUnderLoadSec,
   type ClosePlan,
   type SetPatchPlan,
   type Intent,
@@ -358,6 +359,8 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       mutate(async ({ records, step, t }) => {
         guard(step, { kind: 'startSet', blockId });
         const block = blockOf(records, blockId);
+        const exercise = await db.exercises.get(block.exerciseId);
+        if (!exercise) throw new WorkoutStateError('exercise-not-found');
         if (step.kind === 'resting') {
           await db.sets.update(step.setId, { restEndedAt: t, updatedAt: t });
         }
@@ -374,9 +377,9 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
           blockId,
           order,
           startedAt: t,
-          leadInSec: 0,
+          leadInSec: exercise.leadInSec,
           endedAt: null,
-          endOffsetSec: 0,
+          endOffsetSec: exercise.endOffsetSec,
           timeUnderLoadSec: null,
           reps: null,
           repsLeft: null,
@@ -399,6 +402,7 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
         const block = blockOf(records, setOf(records, setId).blockId);
         await db.sets.update(setId, {
           endedAt: t,
+          timeUnderLoadSec: timeUnderLoadSec(setOf(records, setId), t),
           plannedRestSec: block.plannedRestSec,
           updatedAt: t,
         });

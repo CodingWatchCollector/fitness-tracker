@@ -181,7 +181,8 @@ describe('the Set loop through the UI', () => {
 
     f.clock.set(sec(20));
     await user.click(button(W.start));
-    f.clock.set(sec(50));
+    await screen.findByRole('timer', { name: W.leadIn });
+    await tick(f, sec(50));
     await user.click(await screen.findByRole('button', { name: W.done }));
     expect(await screen.findByRole('status', { name: W.reps })).toHaveTextContent('10');
     await user.click(button(W.repsMore));
@@ -224,7 +225,7 @@ describe('the Set loop through the UI', () => {
     expect(within(dialog).getByText(W.finishDialog.unsaved)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: W.finishDialog.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(timer(W.setTimer)).toBeInTheDocument();
+    expect(timer(W.leadIn)).toBeInTheDocument();
   });
 
   it('opens the Finish dialog as a modal, focuses cancel and returns focus on cancel and on dismiss', async () => {
@@ -305,7 +306,7 @@ describe('the Set loop through the UI', () => {
     expect(button(W.restMore)).not.toHaveAttribute('disabled');
     const finish = button(W.finish);
     await act(async () => gate.resolve());
-    expect(await screen.findByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: W.leadIn })).toBeInTheDocument();
     expect(finish).not.toHaveAttribute('aria-disabled');
   });
 
@@ -315,6 +316,7 @@ describe('the Set loop through the UI', () => {
     await f.at(T).start();
     const blockId = await openPushUp(f);
     await f.at(sec(20)).startSet(blockId);
+    f.clock.set(sec(30));
     const gate = deferred<void>();
     const store = withWorkouts(f.store, {
       doneSet: async (id) => {
@@ -373,7 +375,7 @@ describe('the Set loop through the UI', () => {
       expect(button(name)).not.toHaveAttribute('disabled');
     }
     await act(async () => gate.resolve());
-    expect(await screen.findByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: W.leadIn })).toBeInTheDocument();
   });
 
   it('makes rep-based Exercise buttons unavailable while openBlock is pending', async () => {
@@ -451,7 +453,7 @@ describe('the Set loop through the UI', () => {
     expect(screen.queryByRole('dialog', { name: W.finishDialog.title })).toBeNull();
     expect(document.querySelector('dialog[open]')).toBeNull();
     await act(async () => gate.resolve());
-    await screen.findByRole('timer', { name: W.setTimer });
+    await screen.findByRole('timer', { name: W.leadIn });
   });
 
   it('shows an alert and keeps the stored step when doneSet fails', async () => {
@@ -460,6 +462,7 @@ describe('the Set loop through the UI', () => {
     await f.at(T).start();
     const blockId = await openPushUp(f);
     await f.at(sec(20)).startSet(blockId);
+    f.clock.set(sec(30));
     const store = withWorkouts(f.store, { doneSet: () => Promise.reject(new Error('boom')) });
     renderApp(store, f.clock, '/workout');
 
@@ -559,9 +562,9 @@ describe('timers', () => {
     const { blockId } = await baseResting(f);
     await f.at(sec(100)).startSet(blockId);
     renderApp(f.store, f.clock, '/workout');
-    await screen.findByRole('timer', { name: W.setTimer });
+    await screen.findByRole('timer', { name: W.leadIn });
     await tick(f, sec(145));
-    expect(timer(W.setTimer)).toHaveTextContent('0:45');
+    expect(timer(W.setTimer)).toHaveTextContent('0:42');
   });
 
   it('counts the rest down and then up', async () => {
@@ -619,7 +622,7 @@ describe('resume after a reload', () => {
       expect(screen.getByRole('heading', { name: 'Push-up' })).toBeInTheDocument();
       expect(output(W.plannedRest)).toHaveTextContent('1:30');
     },
-    'set-running': () => expect(timer(W.setTimer)).toHaveTextContent('1:00'),
+    'set-running': () => expect(timer(W.setTimer)).toHaveTextContent('0:57'),
     'reps-pending': () => {
       expect(output(W.reps)).toHaveTextContent('10');
       expect(timer(W.restTimer)).toHaveTextContent('1:00');

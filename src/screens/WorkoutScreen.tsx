@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useRestAlerts } from '../app/alerts';
+import { useLeadInAlerts, useRestAlerts } from '../app/alerts';
 import { useWakeLock } from '../app/wakeLock';
 import { useActiveWorkout, withPlannedRest } from '../app/useActiveWorkout';
 import type { ActiveWorkout } from '../data';
 import { strings } from '../strings';
 import { Button } from '../ui/Button';
-import { restInputOf } from '../workout/restAlerts';
+import { leadInInputOf, restInputOf } from '../workout/restAlerts';
 import { SetLog } from './workout/SetLog';
 import { WorkoutNote } from './workout/WorkoutNote';
 import { ExercisePicker } from './workout/ExercisePicker';
@@ -68,7 +68,7 @@ function stepPanel(
           block={block}
           busy={busy}
           setNumber={setNumber(step.setId)}
-          startedAt={step.startedAt}
+          leadInEndsAt={step.leadInEndsAt}
           onDone={() => {
             run((s) => s.workouts.doneSet(step.setId));
           }}
@@ -116,6 +116,7 @@ export function WorkoutScreen() {
   const value = state.kind === 'ready' ? state.value : null;
   useWakeLock(value !== null);
   const { flashing } = useRestAlerts(value ? restInputOf(value.step) : null);
+  useLeadInAlerts(value ? leadInInputOf(value.step) : null);
 
   useEffect(() => {
     const dialog = dialogRef.current;

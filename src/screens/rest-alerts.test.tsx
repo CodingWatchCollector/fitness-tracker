@@ -244,11 +244,11 @@ describe('rest alerts on the Workout screen', () => {
     expect(flash()).not.toBeNull();
     expect(document.activeElement).toBe(more);
     await user.click(screen.getByRole('button', { name: W.start }));
-    expect(await screen.findByRole('timer', { name: W.setTimer })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: W.leadIn })).toBeInTheDocument();
     await tick(f, sec(141));
     await tick(f, sec(250));
     expect(flash()).toBeNull();
-    expect(rec.alertCalls()).toEqual(['restEnd']);
+    expect(rec.alertCalls()).toEqual(['restEnd', 'leadInTick']);
   });
 
   it('gives no alert on other screens', async () => {

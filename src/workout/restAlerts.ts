@@ -49,3 +49,42 @@ export function restInputOf(step: WorkoutStep): RestInput | null {
   if (step.kind !== 'reps-pending' && step.kind !== 'resting') return null;
   return { setId: step.setId, endedAt: step.endedAt, plannedRestSec: step.plannedRestSec };
 }
+
+export type LeadInMark = 'none' | 3 | 2 | 1 | 'end';
+
+export interface LeadInInput {
+  setId: string;
+  startedAt: number;
+  leadInEndsAt: number;
+}
+
+const MARK_RANK: Record<LeadInMark, number> = { none: 0, 3: 1, 2: 2, 1: 3, end: 4 };
+const TICK_MARKS = [3, 2, 1] as const;
+
+export function leadInMarkAt(startedAt: number, leadInEndsAt: number, now: number): LeadInMark {
+  if (leadInEndsAt <= startedAt) return 'none';
+  if (now >= leadInEndsAt) return 'end';
+  let mark: LeadInMark = 'none';
+  for (const n of TICK_MARKS) {
+    const at = leadInEndsAt - n * 1000;
+    if (at >= startedAt && at <= now) mark = n;
+  }
+  return mark;
+}
+
+export function leadInAlertDue(
+  previous: LeadInMark,
+  startedAt: number,
+  leadInEndsAt: number,
+  now: number,
+): { kind: 'tick' | 'end'; mark: LeadInMark; audible: boolean } | null {
+  const mark = leadInMarkAt(startedAt, leadInEndsAt, now);
+  if (MARK_RANK[mark] <= MARK_RANK[previous]) return null;
+  const markAt = mark === 'end' ? leadInEndsAt : leadInEndsAt - (mark as number) * 1000;
+  return { kind: mark === 'end' ? 'end' : 'tick', mark, audible: now - markAt <= ALERT_LATE_MS };
+}
+
+export function leadInInputOf(step: WorkoutStep): LeadInInput | null {
+  if (step.kind !== 'set-running') return null;
+  return { setId: step.setId, startedAt: step.startedAt, leadInEndsAt: step.leadInEndsAt };
+}

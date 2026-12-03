@@ -9,6 +9,7 @@ import {
 import type { useActiveWorkout } from '../../app/useActiveWorkout';
 import { strings } from '../../strings';
 import { Button } from '../../ui/Button';
+import { loggedTimeUnderLoad } from '../../workout/machine';
 import { EditSetDialog } from './EditSetDialog';
 
 function setMainLine(n: number, set: WorkoutSet): string {
@@ -74,6 +75,7 @@ function SetRow({
     wasOpen.current = open;
   }, [open]);
   const parts = setDetailParts(set, active.refs);
+  const underLoad = block.exercise.type === 'rep' ? loggedTimeUnderLoad(set) : null;
   return (
     <li data-set-id={set.id}>
       <Button
@@ -84,6 +86,9 @@ function SetRow({
         onClick={() => setOpen(true)}
       >
         <span>{setMainLine(n, set)}</span>
+        {underLoad !== null && (
+          <span className="set-detail">{strings.workout.timeUnderLoad(underLoad)}</span>
+        )}
         {parts.length > 0 && (
           <span className="set-detail">{parts.join(strings.details.separator)}</span>
         )}

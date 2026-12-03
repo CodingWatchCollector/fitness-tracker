@@ -111,6 +111,7 @@ test('the Finish dialog is modal: the page behind it is blocked and Escape close
   await button(page, strings.workout.start).click({ force: true });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/workout$/);
+  await expect(page.getByRole('timer', { name: strings.workout.leadIn })).toHaveCount(0);
   await expect(page.getByRole('timer', { name: strings.workout.setTimer })).toHaveCount(0);
 
   await page.keyboard.press('Escape');
@@ -230,7 +231,7 @@ async function expectMinHeight(locator: ReturnType<Page['locator']>, min: number
 test('AC-8 beeps at 10 s before rest end, then long beep, vibration and flash at the end, once after a reload', async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(75_000);
   await page.addInitScript(installAlertRecorders);
   await startWorkoutWithPushUp(page);
 
@@ -244,7 +245,9 @@ test('AC-8 beeps at 10 s before rest end, then long beep, vibration and flash at
   await expectMinHeight(more, 64, 64);
 
   await start.click();
+  await expect(page.getByRole('timer', { name: strings.workout.leadIn })).toBeVisible();
   const setTimer = page.getByRole('timer', { name: strings.workout.setTimer });
+  await expect(setTimer).toBeVisible({ timeout: 10_000 });
   await expect(setTimer).toHaveCSS('font-size', '56px');
   await expectMinHeight(button(page, strings.workout.done), 64);
 
@@ -252,6 +255,8 @@ test('AC-8 beeps at 10 s before rest end, then long beep, vibration and flash at
   await expectMinHeight(button(page, strings.workout.save), 64);
   await button(page, strings.workout.save).click();
   await expect(button(page, strings.workout.endBlock.resting)).toBeVisible();
+  const loggedBeforeSave = (await readAlertLog(page)).length;
+  const alertLogAfterSave = async () => (await readAlertLog(page)).slice(loggedBeforeSave);
 
   const restTimer = page.getByRole('timer', { name: strings.workout.restTimer });
   await expect(restTimer).toBeVisible();
@@ -266,13 +271,13 @@ test('AC-8 beeps at 10 s before rest end, then long beep, vibration and flash at
   await expect
     .poll(
       async () =>
-        (await readAlertLog(page)).filter((e) => e.type === 'tone' && e.ms === 200).length,
+        (await alertLogAfterSave()).filter((e) => e.type === 'tone' && e.ms === 200).length,
       {
         timeout: 25_000,
       },
     )
     .toBeGreaterThan(0);
-  const beforeReload = await readAlertLog(page);
+  const beforeReload = await alertLogAfterSave();
   expect(beforeReload.filter((e) => e.type === 'tone' && e.ms === 200)).toEqual([
     { type: 'tone', hz: 880, ms: 200 },
   ]);
@@ -606,6 +611,7 @@ test('AC-25 opens the edit dialog as a modal with focus on Cancel and closes it 
 
   await button(page, strings.workout.start).click({ force: true });
   await expect(dialog).toBeVisible();
+  await expect(page.getByRole('timer', { name: strings.workout.leadIn })).toHaveCount(0);
   await expect(page.getByRole('timer', { name: strings.workout.setTimer })).toHaveCount(0);
 
   await page.keyboard.press('Escape');
@@ -674,4 +680,24 @@ test('AC-25 edits and deletes logged Sets in a modal dialog and keeps the result
   await expect(log.getByText(/^Set \d+: \d+ reps?$/)).toHaveCount(1);
   await expect(log.getByText('Set 2: 10 reps', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('timer', { name: strings.workout.restTimer })).toBeVisible();
+});
+
+test('AC-3 Lead-in shows the countdown, then Done, and logs Time under load', async ({ page }) => {
+  await startWorkoutWithPushUp(page);
+  await button(page, strings.workout.start).click();
+
+  await expect(page.getByRole('timer', { name: 'Lead-in', exact: true })).toBeVisible();
+  await expect(button(page, strings.workout.done)).toHaveCount(0);
+  await expect(
+    page.getByRole('timer', { name: strings.workout.setTimer, exact: true }),
+  ).toHaveCount(0);
+
+  await expect(button(page, strings.workout.done)).toBeVisible({ timeout: 6_000 });
+  await expect(page.getByRole('timer', { name: 'Lead-in', exact: true })).toHaveCount(0);
+  await button(page, strings.workout.done).click();
+  await button(page, strings.workout.save).click();
+
+  const region = page.getByRole('region', { name: 'Sets', exact: true });
+  await expect(region.getByText('Set 1: 10 reps', { exact: true })).toBeVisible();
+  await expect(region.getByText(/^\d+ s under load$/)).toBeVisible();
 });
