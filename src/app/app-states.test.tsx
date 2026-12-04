@@ -24,6 +24,7 @@ function stubStore(overrides: {
       start: rejectUnused,
       openBlock: rejectUnused,
       setPlannedRest: rejectUnused,
+      setTargetTime: rejectUnused,
       startSet: rejectUnused,
       doneSet: rejectUnused,
       saveReps: rejectUnused,

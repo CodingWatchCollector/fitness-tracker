@@ -44,6 +44,7 @@ function block(id: string, order: number, over: Partial<ExerciseBlock> = {}): Ex
     order,
     followsBlockId: null,
     plannedRestSec: 90,
+    targetTimeSec: null,
     startedAt: null,
     endedAt: null,
     ...over,
@@ -164,6 +165,7 @@ describe('guardIntent', () => {
   const intents: Intent[] = [
     { kind: 'openBlock' },
     { kind: 'setPlannedRest', blockId: 'b' },
+    { kind: 'setTargetTime', blockId: 'b' },
     { kind: 'startSet', blockId: 'b' },
     { kind: 'doneSet', setId: 's' },
     { kind: 'saveReps', setId: 's' },
@@ -171,10 +173,10 @@ describe('guardIntent', () => {
   ];
   const allowed: Record<WorkoutStep['kind'], Intent['kind'][]> = {
     'picking': ['openBlock'],
-    'ready': ['setPlannedRest', 'startSet', 'endBlock'],
+    'ready': ['setPlannedRest', 'setTargetTime', 'startSet', 'endBlock'],
     'set-running': ['setPlannedRest', 'doneSet'],
     'reps-pending': ['setPlannedRest', 'saveReps'],
-    'resting': ['setPlannedRest', 'startSet', 'endBlock'],
+    'resting': ['setPlannedRest', 'setTargetTime', 'startSet', 'endBlock'],
   };
 
   for (const step of steps) {

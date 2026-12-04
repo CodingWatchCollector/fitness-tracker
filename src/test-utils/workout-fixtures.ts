@@ -157,6 +157,26 @@ export async function backLeverReady(f: Fixture) {
   return { workoutId: start.workout.id, blockId: opened.blocks[0]!.block.id };
 }
 
+/** backLeverReady, Target time set T+15s (skipped when 0), Set 1 started T+20s: step set-running. */
+export async function backLeverTargetRunning(f: Fixture, target = 40) {
+  const { workoutId, blockId } = await backLeverReady(f);
+  if (target > 0) await f.at(sec(15)).setTargetTime(blockId, target);
+  const running = await f.at(sec(20)).startSet(blockId);
+  return { workoutId, blockId, setId: running.blocks[0]!.sets[0]!.id };
+}
+
+/** Rewrites the block as a pre-d2b record: no `targetTimeSec` key at all. */
+export async function stripTargetTime(f: Fixture, blockId: string) {
+  const copy = { ...(await f.blocks.get(blockId))! } as Partial<ExerciseBlock>;
+  delete copy.targetTimeSec;
+  await f.blocks.put(copy as Omit<ExerciseBlock, 'targetTimeSec'> as ExerciseBlock);
+}
+
+/** Writes `targetTimeSec` straight into the block record, bypassing the API. */
+export async function putRawTargetTime(f: Fixture, blockId: string, targetTimeSec: number) {
+  await f.blocks.put({ ...(await f.blocks.get(blockId))!, targetTimeSec });
+}
+
 /** backLeverReady, Set 1 started T+20s, Stop T+75s: step reps-pending. */
 export async function backLeverPending(f: Fixture) {
   const { workoutId, blockId } = await backLeverReady(f);

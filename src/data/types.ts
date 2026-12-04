@@ -94,6 +94,7 @@ export interface ExerciseBlock extends RecordMeta {
   order: number;
   followsBlockId: string | null;
   plannedRestSec: number;
+  targetTimeSec: number | null;
   startedAt: number | null;
   endedAt: number | null;
 }

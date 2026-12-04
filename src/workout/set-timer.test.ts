@@ -4,10 +4,20 @@ import {
   leadInEndsAt,
   loggedTimeUnderLoad,
   setTimerView,
+  targetView,
   timeUnderLoadSec,
+  TARGET_TIME_MAX_SEC,
+  TARGET_TIME_STEP_SEC,
   type WorkoutStep,
 } from './machine';
-import { leadInAlertDue, leadInInputOf, leadInMarkAt } from './restAlerts';
+import {
+  leadInAlertDue,
+  leadInInputOf,
+  leadInMarkAt,
+  targetAlertDue,
+  targetInputOf,
+} from './restAlerts';
+import type { ActiveWorkout } from '../data';
 
 const T = 1_700_000_000_000;
 const sec = (n: number) => T + n * 1000;
@@ -136,5 +146,87 @@ describe('leadInInputOf', () => {
       { kind: 'picking' },
     ];
     for (const step of steps) expect(leadInInputOf(step)).toBeNull();
+  });
+});
+
+describe('targetView', () => {
+  const end = sec(30);
+  it('exposes the stepper limits', () => {
+    expect(TARGET_TIME_MAX_SEC).toBe(600);
+    expect(TARGET_TIME_STEP_SEC).toBe(5);
+  });
+  it.each([
+    [sec(25), { kind: 'before', targetSec: 40 }],
+    [sec(69) + 999, { kind: 'before', targetSec: 40 }],
+    [sec(70), { kind: 'over', overSec: 0 }],
+    [sec(75), { kind: 'over', overSec: 5 }],
+  ])('with a Target of 40 s at %d returns %j', (now, expected) => {
+    expect(targetView(end, 40, now)).toEqual(expected);
+  });
+  it('is none without a Target', () => {
+    expect(targetView(end, null, sec(75))).toEqual({ kind: 'none' });
+    expect(targetView(end, 0, sec(75))).toEqual({ kind: 'none' });
+  });
+});
+
+describe('targetAlertDue', () => {
+  const input = { setId: 's', leadInEndsAt: sec(30), targetTimeSec: 40 };
+  it('is null before the Target', () => {
+    expect(targetAlertDue(false, input, sec(69) + 999)).toBeNull();
+  });
+  it('is audible up to 2000 ms late and silent after', () => {
+    expect(targetAlertDue(false, input, sec(70))).toEqual({ audible: true });
+    expect(targetAlertDue(false, input, sec(72))).toEqual({ audible: true });
+    expect(targetAlertDue(false, input, sec(72) + 1)).toEqual({ audible: false });
+  });
+  it('is null once fired', () => {
+    for (const now of [sec(70), sec(72), sec(99)]) {
+      expect(targetAlertDue(true, input, now)).toBeNull();
+    }
+  });
+});
+
+describe('targetInputOf', () => {
+  const running: WorkoutStep = {
+    kind: 'set-running',
+    blockId: 'b',
+    setId: 's',
+    startedAt: sec(20),
+    leadInEndsAt: sec(30),
+  };
+  const activeWith = (
+    step: WorkoutStep,
+    type: 'reps' | 'time',
+    targetTimeSec: number | null,
+  ): ActiveWorkout =>
+    ({
+      step,
+      blocks: [
+        {
+          block: { id: 'b' },
+          exercise: { type },
+          sets: [{ id: 's', targetTimeSec }],
+        },
+      ],
+    }) as unknown as ActiveWorkout;
+
+  it('maps a running time-based Set with a Target', () => {
+    expect(targetInputOf(activeWith(running, 'time', 40))).toEqual({
+      setId: 's',
+      leadInEndsAt: sec(30),
+      targetTimeSec: 40,
+    });
+  });
+  it('is null for a rep-based Set and for a Set without a Target', () => {
+    expect(targetInputOf(activeWith(running, 'reps', null))).toBeNull();
+    expect(targetInputOf(activeWith(running, 'time', null))).toBeNull();
+  });
+  it('is null for the other steps', () => {
+    const steps: WorkoutStep[] = [
+      { kind: 'ready', blockId: 'b' },
+      { kind: 'resting', blockId: 'b', setId: 's', endedAt: sec(50), plannedRestSec: 90 },
+      { kind: 'picking' },
+    ];
+    for (const step of steps) expect(targetInputOf(activeWith(step, 'time', 40))).toBeNull();
   });
 });

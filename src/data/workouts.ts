@@ -2,6 +2,7 @@ import {
   AUTO_CLOSE_AFTER_MS,
   PLANNED_REST_MAX_SEC,
   REPS_MAX,
+  TARGET_TIME_MAX_SEC,
   byOrder,
   deriveStep,
   guardIntent,
@@ -70,6 +71,7 @@ export interface WorkoutsApi {
   start(): Promise<ActiveWorkout>;
   openBlock(exerciseId: string): Promise<ActiveWorkout>;
   setPlannedRest(blockId: string, plannedRestSec: number): Promise<ActiveWorkout>;
+  setTargetTime(blockId: string, targetTimeSec: number): Promise<ActiveWorkout>;
   startSet(blockId: string): Promise<ActiveWorkout>;
   doneSet(setId: string): Promise<ActiveWorkout>;
   saveReps(setId: string, reps: number): Promise<ActiveWorkout>;
@@ -185,7 +187,10 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       const exercise = await db.exercises.get(block.exerciseId);
       if (!exercise) throw new Error(`Exercise ${block.exerciseId} is missing`);
       blocks.push({
-        block,
+        block: {
+          ...block,
+          targetTimeSec: exercise.type === 'time' ? (block.targetTimeSec ?? 0) : null,
+        },
         exercise,
         sets: records.sets.filter((s) => s.blockId === block.id && isLive(s)).sort(byOrder),
       });
@@ -328,6 +333,10 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
         const exercise = await db.exercises.get(exerciseId);
         if (!exercise || !isLive(exercise)) throw new WorkoutStateError('exercise-not-found');
         guard(step, { kind: 'openBlock' });
+        const targetTimeSec =
+          exercise.type === 'time'
+            ? ((await lastWorkoutFirstSet(exerciseId, workout.id))?.targetTimeSec ?? 0)
+            : null;
         const order = Math.max(0, ...records.blocks.map((b) => b.order)) + 1;
         await db.exerciseBlocks.add({
           id: crypto.randomUUID(),
@@ -340,6 +349,7 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
           order,
           followsBlockId: null,
           plannedRestSec: exercise.defaultRestSec,
+          targetTimeSec,
           startedAt: null,
           endedAt: null,
         });
@@ -355,6 +365,17 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
         if (step.kind === 'reps-pending' || step.kind === 'resting') {
           await db.sets.update(step.setId, { plannedRestSec, updatedAt: t });
         }
+      }),
+
+    setTargetTime: (blockId, targetTimeSec) =>
+      mutate(async ({ records, step, t }) => {
+        if (!isInt(targetTimeSec, 0, TARGET_TIME_MAX_SEC)) {
+          throw new WorkoutStateError('invalid-value');
+        }
+        guard(step, { kind: 'setTargetTime', blockId });
+        const exercise = await db.exercises.get(blockOf(records, blockId).exerciseId);
+        if (exercise?.type !== 'time') throw new WorkoutStateError('invalid-value');
+        await db.exerciseBlocks.update(blockId, { targetTimeSec, updatedAt: t });
       }),
 
     startSet: (blockId) =>
@@ -387,7 +408,8 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
           repsLeft: null,
           repsRight: null,
           durationSec: null,
-          targetTimeSec: null,
+          targetTimeSec:
+            exercise.type === 'time' && (block.targetTimeSec ?? 0) > 0 ? block.targetTimeSec : null,
           extras: [],
           rir: null,
           load: null,

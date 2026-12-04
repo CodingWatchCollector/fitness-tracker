@@ -78,6 +78,7 @@ describe('the Set loop', () => {
       order: 1,
       followsBlockId: null,
       plannedRestSec: 90,
+      targetTimeSec: null,
       startedAt: null,
       endedAt: null,
     });
@@ -619,6 +620,7 @@ describe('recent Exercises and the Reps suggestion', () => {
       order: 1,
       followsBlockId: null,
       plannedRestSec: 90,
+      targetTimeSec: null,
       startedAt: T + DAY + DAY / 2,
       endedAt: T + DAY + DAY / 2 + 500,
     };

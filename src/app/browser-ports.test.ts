@@ -147,6 +147,19 @@ describe('createBrowserAlerts', () => {
     expect(vibrate).not.toHaveBeenCalled();
   });
 
+  it('plays the Target tone and vibrates once', () => {
+    const audio = fakeAudio();
+    const vibrate = vi.fn(() => true);
+    const alerts = createBrowserAlerts(() => ({ AudioContext: audio.Context, vibrate }));
+    alerts.unlock();
+
+    alerts.targetReached();
+    expect(audio.log.oscillators).toHaveLength(1);
+    expect(audio.log.oscillators[0]!.stoppedAt).toBe(5.8);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith([400, 100, 400]);
+  });
+
   it('survives a throwing AudioContext constructor', () => {
     const audio = fakeAudio({ throwOnConstruct: true });
     const alerts = createBrowserAlerts(() => ({ AudioContext: audio.Context }));

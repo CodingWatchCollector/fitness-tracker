@@ -4,6 +4,8 @@ export const AUTO_CLOSE_AFTER_MS = 10_800_000;
 export const DEFAULT_REPS = 10;
 export const REPS_MAX = 999;
 export const PLANNED_REST_MAX_SEC = 3600;
+export const TARGET_TIME_MAX_SEC = 600;
+export const TARGET_TIME_STEP_SEC = 5;
 
 export interface WorkoutRecords {
   workout: Workout;
@@ -28,6 +30,7 @@ export type WorkoutStep =
 export type Intent =
   | { kind: 'openBlock' }
   | { kind: 'setPlannedRest'; blockId: string }
+  | { kind: 'setTargetTime'; blockId: string }
   | { kind: 'startSet'; blockId: string }
   | { kind: 'doneSet'; setId: string }
   | { kind: 'saveReps'; setId: string }
@@ -97,6 +100,7 @@ export function guardIntent(step: WorkoutStep, intent: Intent): 'invalid-transit
         return step.kind === 'picking';
       case 'setPlannedRest':
         return step.kind !== 'picking' && step.blockId === intent.blockId;
+      case 'setTargetTime':
       case 'startSet':
       case 'endBlock':
         return (
@@ -281,4 +285,16 @@ export function setTimerView(
   if (now < leadInEndsAt)
     return { phase: 'lead-in', seconds: Math.ceil((leadInEndsAt - now) / 1000) };
   return { phase: 'running', seconds: elapsedSec(leadInEndsAt, now) };
+}
+
+export function targetView(
+  leadInEndsAt: number,
+  targetTimeSec: number | null,
+  now: number,
+): { kind: 'none' } | { kind: 'before'; targetSec: number } | { kind: 'over'; overSec: number } {
+  if (!targetTimeSec) return { kind: 'none' };
+  const { phase, seconds } = setTimerView(leadInEndsAt, now);
+  const elapsed = phase === 'running' ? seconds : 0;
+  if (elapsed < targetTimeSec) return { kind: 'before', targetSec: targetTimeSec };
+  return { kind: 'over', overSec: elapsed - targetTimeSec };
 }

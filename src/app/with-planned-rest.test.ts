@@ -40,6 +40,7 @@ function block(id: string, order: number, plannedRestSec: number, sets: WorkoutS
     order,
     followsBlockId: null,
     plannedRestSec,
+    targetTimeSec: null,
     startedAt: 5,
     endedAt: null,
   };

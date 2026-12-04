@@ -42,6 +42,7 @@ function stubStore(
       start: unused,
       openBlock: unused,
       setPlannedRest: unused,
+      setTargetTime: unused,
       startSet: unused,
       doneSet: unused,
       saveReps: unused,

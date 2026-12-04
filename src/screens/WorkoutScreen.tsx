@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useLeadInAlerts, useRestAlerts } from '../app/alerts';
+import { useLeadInAlerts, useRestAlerts, useTargetAlert } from '../app/alerts';
 import { useWakeLock } from '../app/wakeLock';
 import { useActiveWorkout, withPlannedRest } from '../app/useActiveWorkout';
 import type { ActiveWorkout } from '../data';
 import { strings } from '../strings';
 import { Button } from '../ui/Button';
-import { leadInInputOf, restInputOf } from '../workout/restAlerts';
+import { leadInInputOf, restInputOf, targetInputOf } from '../workout/restAlerts';
 import { SetLog } from './workout/SetLog';
 import { WorkoutNote } from './workout/WorkoutNote';
 import { ExercisePicker } from './workout/ExercisePicker';
@@ -17,6 +17,19 @@ import {
   RestPanel,
   SetRunningPanel,
 } from './workout/StepPanels';
+
+export function withTargetTime(
+  active: ActiveWorkout,
+  blockId: string,
+  targetTimeSec: number,
+): ActiveWorkout {
+  return {
+    ...active,
+    blocks: active.blocks.map((entry) =>
+      entry.block.id === blockId ? { ...entry, block: { ...entry.block, targetTimeSec } } : entry,
+    ),
+  };
+}
 
 function stepPanel(
   active: ActiveWorkout,
@@ -44,6 +57,13 @@ function stepPanel(
       (a) => withPlannedRest(a, step.blockId, sec),
     );
   };
+  const targetTime = (sec: number) => {
+    edit(
+      `targetTime:${step.blockId}`,
+      (s) => s.workouts.setTargetTime(step.blockId, sec),
+      (a) => withTargetTime(a, step.blockId, sec),
+    );
+  };
   const endBlock = () => {
     run((s) => s.workouts.endBlock(step.blockId));
   };
@@ -60,6 +80,7 @@ function stepPanel(
           }}
           onEndBlock={endBlock}
           onPlannedRest={plannedRest}
+          onTargetTime={targetTime}
         />
       );
     case 'set-running':
@@ -69,6 +90,7 @@ function stepPanel(
           busy={busy}
           setNumber={setNumber(step.setId)}
           leadInEndsAt={step.leadInEndsAt}
+          targetTimeSec={targetInputOf(active)?.targetTimeSec ?? null}
           onDone={() => {
             run((s) => s.workouts.doneSet(step.setId));
           }}
@@ -101,6 +123,7 @@ function stepPanel(
           }}
           onEndBlock={endBlock}
           onPlannedRest={plannedRest}
+          onTargetTime={targetTime}
         />
       );
   }
@@ -117,6 +140,7 @@ export function WorkoutScreen() {
   useWakeLock(value !== null);
   const { flashing } = useRestAlerts(value ? restInputOf(value.step) : null);
   useLeadInAlerts(value ? leadInInputOf(value.step) : null);
+  useTargetAlert(value ? targetInputOf(value) : null);
 
   useEffect(() => {
     const dialog = dialogRef.current;

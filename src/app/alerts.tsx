@@ -8,10 +8,12 @@ import {
   leadInMarkAt,
   restAlertDue,
   restStage,
+  targetAlertDue,
   type LeadInInput,
   type LeadInMark,
   type RestInput,
   type RestStage,
+  type TargetInput,
 } from '../workout/restAlerts';
 
 export interface Alerts {
@@ -20,6 +22,7 @@ export interface Alerts {
   restEnd(): void;
   leadInTick(): void;
   leadInEnd(): void;
+  targetReached(): void;
 }
 
 export const BEEP_HZ = 880;
@@ -66,6 +69,14 @@ export function createBrowserAlerts(env: () => AlertsEnv): Alerts {
     }
   };
 
+  const vibrate = () => {
+    try {
+      env().vibrate?.(VIBRATION_PATTERN);
+    } catch {
+      // vibration is best effort
+    }
+  };
+
   return {
     unlock() {
       try {
@@ -83,17 +94,17 @@ export function createBrowserAlerts(env: () => AlertsEnv): Alerts {
       tone(BEEP_SHORT_MS);
     },
     restEnd() {
-      try {
-        env().vibrate?.(VIBRATION_PATTERN);
-      } catch {
-        // vibration is best effort
-      }
+      vibrate();
       tone(BEEP_LONG_MS);
     },
     leadInTick() {
       tone(BEEP_SHORT_MS);
     },
     leadInEnd() {
+      tone(BEEP_LONG_MS);
+    },
+    targetReached() {
+      vibrate();
       tone(BEEP_LONG_MS);
     },
   };
@@ -193,4 +204,26 @@ export function useLeadInAlerts(input: LeadInInput | null): void {
       else alerts.leadInTick();
     });
   }, [setId, startedAt, leadInEndsAt, clock, alerts]);
+}
+
+export function useTargetAlert(input: TargetInput | null): void {
+  const clock = useClock();
+  const alerts = useAlerts();
+  const setId = input?.setId ?? null;
+  const leadInEndsAt = input?.leadInEndsAt ?? null;
+  const targetTimeSec = input?.targetTimeSec ?? null;
+
+  useEffect(() => {
+    if (setId === null || leadInEndsAt === null || targetTimeSec === null) return;
+    const target = { setId, leadInEndsAt, targetTimeSec };
+    // a Target reached up to ALERT_LATE_MS before mount still plays; an older one never does
+    let fired = targetAlertDue(false, target, clock.now() - ALERT_LATE_MS - 1) !== null;
+    return clock.subscribe(() => {
+      if (document.visibilityState !== 'visible') return;
+      const due = targetAlertDue(fired, target, clock.now());
+      if (!due) return;
+      fired = true;
+      if (due.audible) alerts.targetReached();
+    });
+  }, [setId, leadInEndsAt, targetTimeSec, clock, alerts]);
 }

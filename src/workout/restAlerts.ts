@@ -1,3 +1,4 @@
+import type { ActiveWorkout } from '../data/workouts';
 import type { WorkoutStep } from './machine';
 
 export const REST_WARNING_MS = 10_000;
@@ -87,4 +88,34 @@ export function leadInAlertDue(
 export function leadInInputOf(step: WorkoutStep): LeadInInput | null {
   if (step.kind !== 'set-running') return null;
   return { setId: step.setId, startedAt: step.startedAt, leadInEndsAt: step.leadInEndsAt };
+}
+
+export interface TargetInput {
+  setId: string;
+  leadInEndsAt: number;
+  targetTimeSec: number;
+}
+
+export function targetAlertDue(
+  fired: boolean,
+  input: TargetInput,
+  now: number,
+): { audible: boolean } | null {
+  const reachedAt = input.leadInEndsAt + input.targetTimeSec * 1000;
+  if (fired || now < reachedAt) return null;
+  return { audible: now - reachedAt <= ALERT_LATE_MS };
+}
+
+export function targetInputOf(active: ActiveWorkout): TargetInput | null {
+  const { step } = active;
+  if (step.kind !== 'set-running') return null;
+  const running = active.blocks
+    .find((b) => b.block.id === step.blockId)
+    ?.sets.find((s) => s.id === step.setId);
+  if (!running?.targetTimeSec) return null;
+  return {
+    setId: step.setId,
+    leadInEndsAt: step.leadInEndsAt,
+    targetTimeSec: running.targetTimeSec,
+  };
 }

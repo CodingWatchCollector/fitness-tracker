@@ -747,3 +747,62 @@ test('AC-11 Back lever runs a time-based Set with Lead-in, Stop and Duration and
   await page.reload();
   await expect(region.getByText(/^Set 1: \d+ s$/)).toHaveText(lineText);
 });
+
+test('AC-16 Target time beeps and vibrates once at the Target, shows overtime and keeps the Target after a reload', async ({
+  page,
+}) => {
+  test.setTimeout(75_000);
+  await page.addInitScript(installAlertRecorders);
+
+  await page.goto(baseURL);
+  await button(page, strings.home.startWorkout).click();
+  await page.getByRole('searchbox', { name: strings.picker.search }).fill('back');
+  await expect(button(page, 'Back lever')).toBeEnabled();
+  await button(page, 'Back lever').click();
+  await expect(
+    page.getByRole('heading', { name: 'Back lever', level: 2, exact: true }),
+  ).toBeVisible();
+
+  await expect(button(page, 'More target time')).toBeVisible();
+  await button(page, 'More target time').click();
+  const targetOutput = page.getByRole('status', { name: 'Target time', exact: true });
+  await expect(targetOutput).toHaveText('0:05');
+
+  await button(page, strings.workout.start).click();
+
+  await expect
+    .poll(async () => (await readAlertLog(page)).filter((e) => e.type === 'vibrate').length, {
+      timeout: 20_000,
+    })
+    .toBe(1);
+  const log = await readAlertLog(page);
+  expect(log.filter((e) => e.type === 'vibrate')).toEqual([
+    { type: 'vibrate', pattern: [400, 100, 400] },
+  ]);
+  expect(log.filter((e) => e.type === 'tone' && e.ms === 800)).toHaveLength(2);
+  await expect(page.getByRole('timer', { name: 'Over target', exact: true })).toBeVisible();
+
+  await button(page, strings.workout.stop).click();
+  await expect(
+    page.getByRole('status', { name: strings.details.duration, exact: true }),
+  ).toBeVisible();
+  await button(page, strings.workout.save).click();
+
+  const region = page.getByRole('region', { name: 'Sets', exact: true });
+  await expect(region.getByText(/^Set 1: \d+ s$/)).toBeVisible();
+
+  await expect
+    .poll(async () => {
+      const blocks = (await readStore(page, 'exerciseBlocks')) as {
+        targetTimeSec?: number | null;
+      }[];
+      return blocks[0]?.targetTimeSec;
+    })
+    .toBe(5);
+
+  await page.reload();
+  await expect(
+    page.getByRole('timer', { name: strings.workout.restTimer, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Target time', exact: true })).toHaveText('0:05');
+});
