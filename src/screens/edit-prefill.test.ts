@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { baseResting, details, pistolResting, sec, setup } from '../test-utils/workout-fixtures';
+import {
+  backLeverResting,
+  baseResting,
+  details,
+  pistolResting,
+  sec,
+  setup,
+} from '../test-utils/workout-fixtures';
 import { editPrefill } from './workout/SetDetailsForm';
 
 describe('editPrefill', () => {
@@ -56,5 +63,22 @@ describe('editPrefill', () => {
     expect(editPrefill(sets[0]!, exercise, active.refs)).toEqual(
       details({ reps: null, repsLeft: 8, repsRight: 8 }),
     );
+  });
+
+  it('returns the Duration of a time-based Set and no reps, RIR or Extras', async () => {
+    const f = await setup();
+    await backLeverResting(f);
+    const active = (await f.store.workouts.current())!;
+    const { exercise, sets } = active.blocks[0]!;
+    const prefill = editPrefill(sets[0]!, exercise, active.refs);
+    expect(prefill).toEqual(details({ reps: null, durationSec: 45 }));
+  });
+
+  it('adds no durationSec key for a rep-based Set', async () => {
+    const f = await setup();
+    await baseResting(f);
+    const active = (await f.store.workouts.current())!;
+    const { exercise, sets } = active.blocks[0]!;
+    expect(editPrefill(sets[0]!, exercise, active.refs)).not.toHaveProperty('durationSec');
   });
 });

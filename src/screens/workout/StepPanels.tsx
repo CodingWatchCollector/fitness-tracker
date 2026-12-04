@@ -110,7 +110,7 @@ export function SetRunningPanel({
       <SetTimer phase={phase} seconds={seconds} />
       {phase === 'running' && (
         <Button type="button" className="button primary" disabled={busy} onClick={onDone}>
-          {strings.workout.done}
+          {block.exercise.type === 'time' ? strings.workout.stop : strings.workout.done}
         </Button>
       )}
     </section>

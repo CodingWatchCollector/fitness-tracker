@@ -79,7 +79,6 @@ export const strings = {
     recent: 'Recent',
     all: 'All exercises',
     noMatches: 'No exercises match.',
-    timeBasedLater: 'Timed sets come in a later update.',
   },
   stepper: { decrease: '-', increase: '+' },
   workoutNote: {
@@ -109,6 +108,8 @@ export const strings = {
       `Set ${n}: ${left} left, ${right} right`,
     start: 'Start',
     done: 'Done',
+    stop: 'Stop',
+    setLineDuration: (n: number, sec: number) => `Set ${n}: ${sec} s`,
     save: 'Save',
     endBlock: { ready: 'Pick another Exercise', resting: 'End block' },
     finish: 'Finish Workout',
@@ -122,6 +123,9 @@ export const strings = {
   },
   details: {
     separator: ' \u00b7 ',
+    duration: 'Duration',
+    durationLess: 'Shorter duration',
+    durationMore: 'Longer duration',
     repsLeft: 'Left reps',
     repsRight: 'Right reps',
     leftLess: 'Fewer left reps',

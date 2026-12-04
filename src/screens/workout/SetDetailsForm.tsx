@@ -26,6 +26,7 @@ import {
   SET_NOTE_MAX,
   TAGS_PER_SET_MAX,
   TAG_LABEL_MAX,
+  DURATION_MAX_SEC,
   detailsPrefill,
   type Extra,
   type SetDetailsInput,
@@ -79,11 +80,30 @@ function editLoad(load: WorkoutSet['load'], refs: ActiveWorkout['refs']): SetDet
   return item ? { kg: null, equipmentItemId: item.id, direction: load.direction } : null;
 }
 
+const tagLabelsOf = (set: WorkoutSet, refs: ActiveWorkout['refs']) =>
+  set.tagIds.flatMap((id) => {
+    const tag = refs.tags[id];
+    return tag ? [tag.label] : [];
+  });
+
 export function editPrefill(
   set: WorkoutSet,
   exercise: Exercise,
   refs: ActiveWorkout['refs'],
 ): SetDetailsInput {
+  if (exercise.type === 'time') {
+    return {
+      reps: null,
+      repsLeft: null,
+      repsRight: null,
+      durationSec: set.durationSec,
+      extras: [],
+      rir: null,
+      load: editLoad(set.load, refs),
+      tagLabels: tagLabelsOf(set, refs),
+      note: set.note,
+    };
+  }
   const sides = exercise.unilateral
     ? { repsLeft: set.repsLeft ?? set.reps, repsRight: set.repsRight ?? set.reps }
     : { repsLeft: null, repsRight: null };
@@ -93,10 +113,7 @@ export function editPrefill(
     extras: set.extras,
     rir: set.rir,
     load: editLoad(set.load, refs),
-    tagLabels: set.tagIds.flatMap((id) => {
-      const tag = refs.tags[id];
-      return tag ? [tag.label] : [];
-    }),
+    tagLabels: tagLabelsOf(set, refs),
     note: set.note,
   };
 }
@@ -140,6 +157,7 @@ export function SetDetailsForm(props: CreateProps | EditProps) {
   const [reps, setReps] = useState(prefill.reps ?? 0);
   const [left, setLeft] = useState(prefill.repsLeft ?? 0);
   const [right, setRight] = useState(prefill.repsRight ?? 0);
+  const [duration, setDuration] = useState(prefill.durationSec ?? 0);
   const [rir, setRir] = useState<Rir | null>(prefill.rir);
   const [amounts, setAmounts] = useState<Amounts>({
     'negatives': 0,
@@ -162,6 +180,7 @@ export function SetDetailsForm(props: CreateProps | EditProps) {
   const [chips, setChips] = useState<string[]>(prefill.tagLabels);
   const [tagText, setTagText] = useState('');
 
+  const timeBased = block.exercise.type === 'time';
   const unilateral = block.exercise.unilateral;
   const included = EXTRA_KINDS.filter((kind) => amounts[kind] > 0);
   const extras: Extra[] = included.map((kind) => ({ kind, amount: amounts[kind] }));
@@ -228,6 +247,20 @@ export function SetDetailsForm(props: CreateProps | EditProps) {
       load = { kg: null, equipmentItemId: selectedItem.id, direction };
     }
     setLoadInvalid(false);
+    if (timeBased) {
+      onSave({
+        reps: null,
+        repsLeft: null,
+        repsRight: null,
+        durationSec: duration,
+        extras: [],
+        rir: null,
+        load,
+        tagLabels: chips,
+        note,
+      });
+      return;
+    }
     onSave({
       reps: unilateral ? null : reps,
       repsLeft: unilateral ? left : null,
@@ -242,75 +275,90 @@ export function SetDetailsForm(props: CreateProps | EditProps) {
 
   const body = (
     <>
-      {unilateral ? (
-        <>
-          <RepsStepper
-            label={strings.details.repsLeft}
-            less={strings.details.leftLess}
-            more={strings.details.leftMore}
-            value={left}
-            onChange={setLeft}
-          />
-          <RepsStepper
-            label={strings.details.repsRight}
-            less={strings.details.rightLess}
-            more={strings.details.rightMore}
-            value={right}
-            onChange={setRight}
-          />
-        </>
-      ) : (
-        <RepsStepper
-          label={strings.workout.reps}
-          less={strings.workout.repsLess}
-          more={strings.workout.repsMore}
-          value={reps}
-          onChange={setReps}
+      {timeBased ? (
+        <Stepper
+          outputLabel={strings.details.duration}
+          display={strings.clock(duration)}
+          lessLabel={strings.details.durationLess}
+          moreLabel={strings.details.durationMore}
+          lessDisabled={duration <= 0}
+          moreDisabled={duration >= DURATION_MAX_SEC}
+          onLess={() => setDuration(Math.max(0, duration - 1))}
+          onMore={() => setDuration(Math.min(DURATION_MAX_SEC, duration + 1))}
         />
-      )}
-      <div role="group" aria-label={strings.details.rir.label} className="rir-row">
-        {RIR_VALUES.map((value) => (
-          <Button
-            key={value}
-            type="button"
-            className="button secondary"
-            aria-pressed={rir === value}
-            onClick={() => setRir(rir === value ? null : value)}
-          >
-            {strings.details.rir.value[value]}
-          </Button>
-        ))}
-      </div>
-      <details className="disclosure">
-        <summary>
-          {strings.details.extras.summary}
-          {extras.length > 0 && (
-            <span className="summary-value">
-              {extraTexts(extras).join(strings.details.separator)}
-            </span>
+      ) : (
+        <>
+          {unilateral ? (
+            <>
+              <RepsStepper
+                label={strings.details.repsLeft}
+                less={strings.details.leftLess}
+                more={strings.details.leftMore}
+                value={left}
+                onChange={setLeft}
+              />
+              <RepsStepper
+                label={strings.details.repsRight}
+                less={strings.details.rightLess}
+                more={strings.details.rightMore}
+                value={right}
+                onChange={setRight}
+              />
+            </>
+          ) : (
+            <RepsStepper
+              label={strings.workout.reps}
+              less={strings.workout.repsLess}
+              more={strings.workout.repsMore}
+              value={reps}
+              onChange={setReps}
+            />
           )}
-        </summary>
-        {EXTRA_KINDS.map((kind) => (
-          <Stepper
-            key={kind}
-            outputLabel={strings.details.extras.kind[kind]}
-            display={String(amounts[kind])}
-            lessLabel={strings.details.extras.less[kind]}
-            moreLabel={strings.details.extras.more[kind]}
-            lessDisabled={amounts[kind] <= 0}
-            moreDisabled={amounts[kind] >= maxOf(kind)}
-            onLess={() =>
-              setAmounts({ ...amounts, [kind]: Math.max(0, amounts[kind] - stepOf(kind)) })
-            }
-            onMore={() =>
-              setAmounts({
-                ...amounts,
-                [kind]: Math.min(maxOf(kind), amounts[kind] + stepOf(kind)),
-              })
-            }
-          />
-        ))}
-      </details>
+          <div role="group" aria-label={strings.details.rir.label} className="rir-row">
+            {RIR_VALUES.map((value) => (
+              <Button
+                key={value}
+                type="button"
+                className="button secondary"
+                aria-pressed={rir === value}
+                onClick={() => setRir(rir === value ? null : value)}
+              >
+                {strings.details.rir.value[value]}
+              </Button>
+            ))}
+          </div>
+          <details className="disclosure">
+            <summary>
+              {strings.details.extras.summary}
+              {extras.length > 0 && (
+                <span className="summary-value">
+                  {extraTexts(extras).join(strings.details.separator)}
+                </span>
+              )}
+            </summary>
+            {EXTRA_KINDS.map((kind) => (
+              <Stepper
+                key={kind}
+                outputLabel={strings.details.extras.kind[kind]}
+                display={String(amounts[kind])}
+                lessLabel={strings.details.extras.less[kind]}
+                moreLabel={strings.details.extras.more[kind]}
+                lessDisabled={amounts[kind] <= 0}
+                moreDisabled={amounts[kind] >= maxOf(kind)}
+                onLess={() =>
+                  setAmounts({ ...amounts, [kind]: Math.max(0, amounts[kind] - stepOf(kind)) })
+                }
+                onMore={() =>
+                  setAmounts({
+                    ...amounts,
+                    [kind]: Math.min(maxOf(kind), amounts[kind] + stepOf(kind)),
+                  })
+                }
+              />
+            ))}
+          </details>
+        </>
+      )}
       <details className="disclosure">
         <summary>
           {strings.details.load.summary}

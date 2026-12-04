@@ -4,6 +4,7 @@ import { buildSeedExercises } from '../data/seed';
 import type { Exercise, WorkoutSet } from '../data/types';
 import { details } from '../test-utils/workout-fixtures';
 import {
+  DURATION_MAX_SEC,
   detailsPrefill,
   pickSidesSuggestion,
   validateSetDetails,
@@ -15,6 +16,7 @@ const seeded = buildSeedExercises(T);
 const named = (name: string): Exercise => seeded.find((e) => e.name === name)!;
 const pushUp = named('Push-up');
 const pistol = named('Pistol squat');
+const backLever = named('Back lever');
 
 function savedSet(id: string, order: number, over: Partial<WorkoutSet> = {}): WorkoutSet {
   return {
@@ -328,5 +330,73 @@ describe('detailsPrefill Load', () => {
     const s2 = savedSet('s2', 2, { reps: null });
     expect(detailsPrefill(pushUp, [s2], 's2', 10, undefined, refs({})).load).toBeNull();
     expect(detailsPrefill(pushUp, [s1, s2], 's2', 10, undefined, refs({})).load).toBeNull();
+  });
+});
+
+describe('time-based details', () => {
+  it('accepts a Duration from 0 to DURATION_MAX_SEC and returns it without reps', () => {
+    expect(DURATION_MAX_SEC).toBe(3600);
+    const result = validateSetDetails(backLever, details({ reps: null, durationSec: 3600 }));
+    expect(result).toMatchObject({
+      durationSec: 3600,
+      reps: null,
+      repsLeft: null,
+      repsRight: null,
+    });
+    expect(validateSetDetails(backLever, details({ reps: null, durationSec: 0 }))).not.toBe(
+      'invalid-value',
+    );
+  });
+
+  it.each([
+    ['reps', { reps: 10, durationSec: 5 }],
+    ['negative Duration', { reps: null, durationSec: -1 }],
+    ['Duration above the maximum', { reps: null, durationSec: 3601 }],
+    ['fractional Duration', { reps: null, durationSec: 1.5 }],
+    ['absent Duration', { reps: null }],
+    ['null Duration', { reps: null, durationSec: null }],
+    ['RIR', { reps: null, durationSec: 5, rir: 1 as const }],
+    ['Extras', { reps: null, durationSec: 5, extras: [{ kind: 'hold' as const, amount: 5 }] }],
+    ['sides', { reps: null, repsLeft: 5, repsRight: 6, durationSec: 5 }],
+  ])('rejects %s', (_name, over) => {
+    expect(validateSetDetails(backLever, details(over))).toBe('invalid-value');
+  });
+
+  it('ignores unilateral for a time-based Exercise', () => {
+    const unilateral = { ...backLever, unilateral: true };
+    const ok = validateSetDetails(unilateral, details({ reps: null, durationSec: 42 }));
+    expect(ok).toMatchObject({ durationSec: 42, repsLeft: null, repsRight: null });
+    expect(
+      validateSetDetails(
+        unilateral,
+        details({ reps: null, repsLeft: 5, repsRight: 6, durationSec: 42 }),
+      ),
+    ).toBe('invalid-value');
+  });
+
+  it('rejects a Duration on a rep-based Exercise and leaves no durationSec key', () => {
+    expect(validateSetDetails(pushUp, details({ durationSec: 5 }))).toBe('invalid-value');
+    expect(validateSetDetails(pushUp, details({ durationSec: null }))).not.toBe('invalid-value');
+    expect(validateSetDetails(pushUp, details())).not.toHaveProperty('durationSec');
+  });
+
+  it('prefills the Duration from Time under load, clamped to the maximum', () => {
+    const pending = (timeUnderLoadSec: number | null) =>
+      savedSet('s1', 1, { reps: null, timeUnderLoadSec });
+    expect(detailsPrefill(backLever, [pending(45)], 's1', 10, undefined)).toMatchObject({
+      reps: null,
+      repsLeft: null,
+      repsRight: null,
+      durationSec: 45,
+    });
+    expect(detailsPrefill(backLever, [pending(4000)], 's1', 10, undefined).durationSec).toBe(3600);
+    expect(detailsPrefill(backLever, [pending(null)], 's1', 10, undefined).durationSec).toBe(0);
+  });
+
+  it('prefills the Load of the previous saved time-based Set', () => {
+    const load = { kg: 5, equipmentItemId: null, direction: 'harder' as const };
+    const s1 = savedSet('s1', 1, { reps: null, durationSec: 30, load });
+    const s2 = savedSet('s2', 2, { reps: null, timeUnderLoadSec: 20 });
+    expect(detailsPrefill(backLever, [s1, s2], 's2', 10, undefined).load).toEqual(load);
   });
 });

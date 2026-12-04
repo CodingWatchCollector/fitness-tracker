@@ -19,10 +19,11 @@ export interface SetDetailsInput {
   load: LoadInput | null;
   tagLabels: string[];
   note: string;
+  durationSec?: number | null;
 }
 
 export type NormalizedDetails = {
-  reps: number;
+  reps: number | null;
   repsLeft: number | null;
   repsRight: number | null;
   extras: Extra[];
@@ -30,8 +31,10 @@ export type NormalizedDetails = {
   load: WorkoutSet['load'];
   labels: string[];
   note: string;
+  durationSec?: number;
 };
 
+export const DURATION_MAX_SEC = 3600;
 export const EXTRA_COUNT_MAX = 50;
 export const EXTRA_HOLD_MAX_SEC = 600;
 export const SET_NOTE_MAX = 500;
@@ -76,8 +79,22 @@ export function validateSetDetails(
   exercise: Exercise,
   input: SetDetailsInput,
 ): NormalizedDetails | 'invalid-value' {
-  let reps: number;
-  if (exercise.unilateral) {
+  const timeBased = exercise.type === 'time';
+  let reps: number | null = null;
+  let durationSec: number | undefined;
+  if (timeBased) {
+    const d = input.durationSec ?? null;
+    if (input.reps !== null || input.repsLeft !== null || input.repsRight !== null) {
+      return 'invalid-value';
+    }
+    if (d === null || !Number.isInteger(d) || d < 0 || d > DURATION_MAX_SEC) {
+      return 'invalid-value';
+    }
+    if (input.rir !== null || input.extras.length > 0) return 'invalid-value';
+    durationSec = d;
+  } else if (input.durationSec != null) {
+    return 'invalid-value';
+  } else if (exercise.unilateral) {
     if (input.reps !== null) return 'invalid-value';
     if (!isCount(input.repsLeft) || !isCount(input.repsRight)) return 'invalid-value';
     reps = Math.min(input.repsLeft, input.repsRight);
@@ -114,16 +131,18 @@ export function validateSetDetails(
   const labels = normalizeTags(input.tagLabels);
   if (labels === 'invalid-value') return 'invalid-value';
 
-  return {
+  const normalized: NormalizedDetails = {
     reps,
-    repsLeft: exercise.unilateral ? input.repsLeft : null,
-    repsRight: exercise.unilateral ? input.repsRight : null,
+    repsLeft: exercise.unilateral && !timeBased ? input.repsLeft : null,
+    repsRight: exercise.unilateral && !timeBased ? input.repsRight : null,
     extras,
     rir: input.rir,
     load,
     labels,
     note,
   };
+  if (durationSec !== undefined) normalized.durationSec = durationSec;
+  return normalized;
 }
 
 function sidesOf(set: WorkoutSet, fallback: number): { left: number; right: number } {
@@ -171,6 +190,20 @@ export function detailsPrefill(
   refs?: ActiveWorkout['refs'],
 ): SetDetailsInput {
   const unilateral = exercise.unilateral;
+  if (exercise.type === 'time') {
+    const pending = blockSets.find((s) => s.id === setId);
+    return {
+      reps: null,
+      repsLeft: null,
+      repsRight: null,
+      durationSec: Math.min(DURATION_MAX_SEC, pending?.timeUnderLoadSec ?? 0),
+      extras: [],
+      rir: null,
+      load: prefillLoad(previousSaved(blockSets, setId)?.load ?? null, refs),
+      tagLabels: [],
+      note: '',
+    };
+  }
   return {
     reps: unilateral ? null : repsSuggestion,
     repsLeft: unilateral ? (sides?.left ?? repsSuggestion) : null,

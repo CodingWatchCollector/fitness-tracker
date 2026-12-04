@@ -70,8 +70,12 @@ Seconds taken off the end of a Set's timing to leave out getting out of position
 _Avoid_: Tail, cooldown
 
 **Time under load**:
-How long a Set's effort actually lasted, from the end of its Lead-in to the end of the Set, less the End offset.
-_Avoid_: Duration, set time, TUT
+How long a Set's effort actually lasted, from the end of its Lead-in to the end of the Set, less the End offset. For a time-based Set, its Duration.
+_Avoid_: set time, TUT
+
+**Duration**:
+The logged length of a time-based Set: the measured hold, which the user can edit. For a time-based Set it is also its Time under load.
+_Avoid_: Hold time
 
 **Target time**:
 The planned duration of a time-based Set, signalled when reached.

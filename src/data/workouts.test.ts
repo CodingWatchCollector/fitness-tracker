@@ -257,7 +257,7 @@ describe('rejected calls', () => {
       'openBlock of a time-based Exercise',
       'ready',
       (f) => f.store.workouts.openBlock(f.id('Back lever')),
-      'exercise-not-rep-based',
+      'invalid-transition',
     ],
     [
       'openBlock of a missing Exercise',
@@ -329,7 +329,7 @@ describe('rejected calls', () => {
       'openBlock(Back lever) in ready',
       'ready',
       (f) => f.store.workouts.openBlock(f.id('Back lever')),
-      'exercise-not-rep-based',
+      'invalid-transition',
     ],
   ];
 

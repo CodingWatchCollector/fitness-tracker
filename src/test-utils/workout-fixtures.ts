@@ -12,6 +12,7 @@ import {
   type WorkoutStateErrorCode,
   WorkoutStateError,
 } from '../data';
+import { isSetSaved } from '../workout/machine';
 import type { SetDetailsInput } from '../workout/setDetails';
 import { rawStore } from './raw-idb';
 import { settle } from './settle';
@@ -149,6 +150,29 @@ export async function repsPendingOn(f: Fixture, exercise = 'Push-up') {
   return { workoutId: start.workout.id, blockId, setId };
 }
 
+/** Back lever block opened T+10s: step ready. */
+export async function backLeverReady(f: Fixture) {
+  const start = await f.at(T).start();
+  const opened = await f.at(sec(10)).openBlock(f.id('Back lever'));
+  return { workoutId: start.workout.id, blockId: opened.blocks[0]!.block.id };
+}
+
+/** backLeverReady, Set 1 started T+20s, Stop T+75s: step reps-pending. */
+export async function backLeverPending(f: Fixture) {
+  const { workoutId, blockId } = await backLeverReady(f);
+  const running = await f.at(sec(20)).startSet(blockId);
+  const setId = running.blocks[0]!.sets[0]!.id;
+  await f.at(sec(75)).doneSet(setId);
+  return { workoutId, blockId, setId };
+}
+
+/** backLeverPending, Duration 45 s saved T+80s: step resting. */
+export async function backLeverResting(f: Fixture) {
+  const { workoutId, blockId, setId } = await backLeverPending(f);
+  await f.at(sec(80)).saveSet(setId, details({ reps: null, durationSec: 45 }));
+  return { workoutId, blockId, setId };
+}
+
 export function addRedBand(f: Fixture): Promise<EquipmentItem> {
   return f.store.equipment.add({ name: 'Red band', nominalKg: 15 });
 }
@@ -225,7 +249,7 @@ export async function assertClosed(name: string, workoutId: string) {
       .filter((s) => s.blockId === block.id && s.deletedAt === null)
       .sort((a, b) => a.order - b.order);
     sets.forEach((s, i) => {
-      expect(s.reps).not.toBeNull();
+      expect(isSetSaved(s)).toBe(true);
       expect(s.endedAt).not.toBeNull();
       expect(s.restEndedAt).not.toBeNull();
       expect(s.endedAt!).toBeLessThanOrEqual(s.restEndedAt!);

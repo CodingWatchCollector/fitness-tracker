@@ -701,3 +701,49 @@ test('AC-3 Lead-in shows the countdown, then Done, and logs Time under load', as
   await expect(region.getByText('Set 1: 10 reps', { exact: true })).toBeVisible();
   await expect(region.getByText(/^\d+ s under load$/)).toBeVisible();
 });
+
+test('AC-11 Back lever runs a time-based Set with Lead-in, Stop and Duration and keeps it after a reload', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+
+  await page.goto(baseURL);
+  await button(page, strings.home.startWorkout).click();
+  await page.getByRole('searchbox', { name: strings.picker.search }).fill('back');
+  await expect(button(page, 'Back lever')).toBeEnabled();
+  await button(page, 'Back lever').click();
+  await expect(
+    page.getByRole('heading', { name: 'Back lever', level: 2, exact: true }),
+  ).toBeVisible();
+
+  await button(page, strings.workout.start).click();
+
+  const leadIn = page.getByRole('timer', { name: 'Lead-in', exact: true });
+  await expect(leadIn).toBeVisible();
+  await expect(leadIn).toHaveText(/^0:(10|0\d)$/);
+  await expect(button(page, 'Stop')).toHaveCount(0);
+
+  await expect(button(page, 'Stop')).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole('timer', { name: strings.workout.setTimer, exact: true }),
+  ).toBeVisible();
+  await button(page, 'Stop').click();
+
+  await expect(page.getByRole('status', { name: 'Duration', exact: true })).toBeVisible();
+  await button(page, strings.workout.save).click();
+
+  const region = page.getByRole('region', { name: 'Sets', exact: true });
+  const line = region.getByText(/^Set 1: \d+ s$/);
+  await expect(line).toBeVisible();
+  const lineText = await line.innerText();
+
+  await expect
+    .poll(async () => {
+      const sets = (await readStore(page, 'sets')) as { durationSec: number | null }[];
+      return typeof sets[0]?.durationSec;
+    })
+    .toBe('number');
+
+  await page.reload();
+  await expect(region.getByText(/^Set 1: \d+ s$/)).toHaveText(lineText);
+});

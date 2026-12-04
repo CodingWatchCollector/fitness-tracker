@@ -12,7 +12,8 @@ import { Button } from '../../ui/Button';
 import { loggedTimeUnderLoad } from '../../workout/machine';
 import { EditSetDialog } from './EditSetDialog';
 
-function setMainLine(n: number, set: WorkoutSet): string {
+function setMainLine(n: number, set: WorkoutSet, timeBased: boolean): string {
+  if (timeBased) return strings.workout.setLineDuration(n, set.durationSec ?? 0);
   if (set.repsLeft !== null && set.repsRight !== null) {
     return strings.workout.setLineSides(n, set.repsLeft, set.repsRight);
   }
@@ -85,7 +86,7 @@ function SetRow({
         aria-label={strings.setLog.edit(n, block.exercise.name)}
         onClick={() => setOpen(true)}
       >
-        <span>{setMainLine(n, set)}</span>
+        <span>{setMainLine(n, set, block.exercise.type === 'time')}</span>
         {underLoad !== null && (
           <span className="set-detail">{strings.workout.timeUnderLoad(underLoad)}</span>
         )}

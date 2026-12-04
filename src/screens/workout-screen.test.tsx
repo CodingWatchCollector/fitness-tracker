@@ -67,7 +67,7 @@ async function openPushUp(f: Fixture, at = sec(10)) {
 }
 
 describe('exercise picker', () => {
-  it('lists all Exercises, disables time-based ones and filters by search', async () => {
+  it('lists all Exercises enabled and filters by search', async () => {
     const user = userEvent.setup();
     const f = await setup();
     await f.at(T).start();
@@ -76,15 +76,15 @@ describe('exercise picker', () => {
     const all = await screen.findByRole('list', { name: strings.picker.all });
     const buttons = within(all).getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(ORDER);
+    expect(buttons).toHaveLength(15);
     for (const b of buttons) {
-      if (TIME_BASED.includes(b.textContent!)) {
-        expect(b).toHaveAttribute('aria-disabled', 'true');
-        expect(b).not.toHaveAttribute('disabled');
-        expect(b).toHaveAccessibleDescription(strings.picker.timeBasedLater);
-      } else {
-        expect(b).not.toHaveAttribute('aria-disabled');
-      }
+      expect(b).not.toHaveAttribute('aria-disabled');
+      expect(b).toHaveAccessibleDescription('');
     }
+    for (const name of TIME_BASED) {
+      expect(within(all).getByRole('button', { name })).toBeEnabled();
+    }
+    expect(screen.queryByText('Timed sets come in a later update.')).toBeNull();
     expect(screen.queryByRole('list', { name: strings.picker.favorites })).toBeNull();
     expect(screen.queryByRole('list', { name: strings.picker.recent })).toBeNull();
 
@@ -422,7 +422,7 @@ describe('the Set loop through the UI', () => {
     expect(button(W.restMore)).toHaveFocus();
   });
 
-  it('ignores a click on a time-based Exercise button', async () => {
+  it('opens a time-based Exercise from the picker', async () => {
     const user = userEvent.setup();
     const f = await setup();
     await f.at(T).start();
@@ -430,8 +430,9 @@ describe('the Set loop through the UI', () => {
     renderApp(withWorkouts(f.store, { openBlock }), f.clock, '/workout');
 
     await user.click(await screen.findByRole('button', { name: 'Back lever' }));
-    expect(openBlock).not.toHaveBeenCalled();
-    expect(screen.getByRole('searchbox', { name: strings.picker.search })).toBeInTheDocument();
+    expect(openBlock).toHaveBeenCalledTimes(1);
+    expect(openBlock).toHaveBeenCalledWith(f.id('Back lever'));
+    expect(await screen.findByRole('heading', { name: 'Back lever' })).toBeInTheDocument();
   });
 
   it('does not open the Finish dialog while an intent is pending', async () => {

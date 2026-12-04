@@ -40,7 +40,7 @@ export interface SetPatchPlan {
 export type ClosePlan = SetPatchPlan & { workout: { id: string; changes: Partial<Workout> } };
 
 export function isSetSaved(set: WorkoutSet): boolean {
-  return set.reps !== null;
+  return set.reps !== null || set.durationSec !== null;
 }
 
 export const isLive = (r: { deletedAt: number | null }) => r.deletedAt === null;

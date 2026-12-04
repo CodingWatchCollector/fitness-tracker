@@ -33,7 +33,6 @@ export type WorkoutStateErrorCode =
   | 'no-active-workout'
   | 'invalid-transition'
   | 'exercise-not-found'
-  | 'exercise-not-rep-based'
   | 'invalid-value'
   | 'equipment-not-found'
   | 'duplicate-name'
@@ -286,6 +285,10 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       load: valid.load,
       tagIds,
       note: valid.note,
+      ...(valid.durationSec !== undefined && {
+        durationSec: valid.durationSec,
+        timeUnderLoadSec: valid.durationSec,
+      }),
       updatedAt: t,
     });
   }
@@ -324,7 +327,6 @@ export function createWorkouts(db: FitnessDb, ready: Promise<void>, now: () => n
       mutate(async ({ workout, records, step, t }) => {
         const exercise = await db.exercises.get(exerciseId);
         if (!exercise || !isLive(exercise)) throw new WorkoutStateError('exercise-not-found');
-        if (exercise.type !== 'rep') throw new WorkoutStateError('exercise-not-rep-based');
         guard(step, { kind: 'openBlock' });
         const order = Math.max(0, ...records.blocks.map((b) => b.order)) + 1;
         await db.exerciseBlocks.add({
